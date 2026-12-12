@@ -1,5 +1,11 @@
 # Local secrets and configuration
 .env
+.env.*
+!.env.example
+.thinkflow-home/
+.runtime/
+*.lnk
+sandbox-tests/
 .npmrc
 .pypirc
 config.json

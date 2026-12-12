@@ -1,5 +1,7 @@
 # Local secrets and configuration
 .env
+.env.*
+!.env.example
 .npmrc
 .pypirc
 config.json
@@ -7,6 +9,7 @@ config.json
 
 # Python
 .venv/
+.runtime/
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -43,3 +46,22 @@ bench/agent_comparison_20260704/__pycache__/
 bench/agent_comparison_20260704/*.log
 bench/agent_comparison_20260704/reports/
 bench/agent_comparison_20260704/reports_*/metrics.json
+
+# Local profiles, workspaces and generated test data
+.thinkflow-home/
+.thinkflow-*/
+*.lnk
+*.pem
+*.key
+*.pfx
+*.p12
+*.log
+/.codex/
+/.workbuddy/
+/归档/
+/demo-workspace/
+/workspace/
+/desktop/temp-memory-*/
+/sandbox-tests/runtime/
+/sandbox-tests/runtime-sediment/
+/sandbox-tests/captures/

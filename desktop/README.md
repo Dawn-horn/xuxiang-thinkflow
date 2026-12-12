@@ -15,7 +15,7 @@ npm start
 
 上面的PowerShell命令把开发设置和会话保存在项目`.thinkflow/desktop-dev/`，便于反复调试；该目录已被Git忽略，与安装版的用户数据分开。`THINKFLOW_TEST_USER_DATA`只影响源码开发模式。完整安装包的验证继续使用下方现有脚本提供的独立profile。
 
-多个 Python 版本时，启动前设置 `THINKFLOW_PYTHON` 为所需解释器的完整路径。开发模式从仓库目录运行 `python -u -m src.desktop_service`。打包模式运行自带的 `resources/backend/thinkflow-service.exe`。`npm run package` 复用仓库 `scripts/build-desktop.cjs`，构建 Windows 应用目录、安装程序和便携 ZIP。依赖与产物路径见[桌面指南](../docs/desktop.md#开发与构建)。
+多个 Python 版本时，启动前可设置 `THINKFLOW_PYTHON` 为所需解释器的完整路径。开发模式从仓库目录运行 `python -u -m src.desktop_service`。`npm run package` 构建带 Python、Electron 和 MinGit 的 Windows x64 便携目录，默认输出到仓库的 `release/ThinkFlow-Portable`。构建参数和迁移方式见[便携说明](../README-PORTABLE.md)。
 
 首次打开选择工作区，并填写兼容端点与模型。密钥使用 Electron safeStorage 的 Windows 系统加密，保存到当前用户应用目录的 `settings.json`；留空保留已有密钥，勾选清除才删除。界面只能获取是否保存密钥。会话按工作区隔离存储。
 
@@ -30,7 +30,7 @@ npm test
 npm run test:smoke
 npm run test:ux
 npm run test:workbench
-node tests/electron-workbench.cjs --packaged
+node tests/electron-portable.cjs ../release/ThinkFlow-Portable
 ```
 
 smoke 测试用真实 Electron 与 Python 服务，连接测试启动的本地 SSE 端点，不调用远程模型。工作区、加密测试配置、截图放在 `desktop/temp/smoke-*`，与真实用户数据隔离。Playwright 只在测试运行期间启用自动化连接，没有常驻远程调试端口。

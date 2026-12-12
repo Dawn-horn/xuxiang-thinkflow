@@ -31,7 +31,7 @@
     "postinstall": "node scripts/npm-postinstall.js",
     "test": "python tests/run_all.py",
     "desktop": "npm --prefix desktop start",
-    "desktop:build": "node scripts/build-desktop.cjs"
+    "desktop:build": "node desktop/build.cjs"
   },
   "engines": {
     "node": ">=18"
