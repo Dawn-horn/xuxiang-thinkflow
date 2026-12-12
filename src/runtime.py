@@ -12,7 +12,7 @@ from .provider import ProviderConfig, ProviderProfileConfig
 from .runtime_context import build_context_prompt
 from .security import SecurityPolicy, normalize_security_profile
 from .skills import SkillConfig
-from .memory_inject import MemoryConfig
+from .memory import MemoryConfig
 
 
 def resolve_system_prompt(

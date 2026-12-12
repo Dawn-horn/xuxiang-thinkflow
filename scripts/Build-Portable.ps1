@@ -52,8 +52,11 @@ try {
     )) {
         Copy-ProjectFile $file
     }
-    Get-ChildItem -LiteralPath (Join-Path $source 'src') -Filter '*.py' -File | ForEach-Object {
-        Copy-ProjectFile ('src/' + $_.Name)
+    foreach ($directory in @('src', 'src/memory')) {
+        $null = [IO.Directory]::CreateDirectory((Join-Path $package $directory))
+        Get-ChildItem -LiteralPath (Join-Path $source $directory) -Filter '*.py' -File | ForEach-Object {
+            Copy-ProjectFile (Join-Path $directory $_.Name)
+        }
     }
     foreach ($directory in @('src/skills', 'desktop/renderer', 'desktop/vendor')) {
         Copy-Item -LiteralPath (Join-Path $source $directory) -Destination (Join-Path $package $directory) -Recurse

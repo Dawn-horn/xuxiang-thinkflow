@@ -11,8 +11,8 @@ import httpx
 
 from src.cli import handle_slash_command
 from src.desktop_service import DesktopService
-from src.memory_inject import MemoryConfig, MemoryStore
-from src.memory_history import related_work
+from src.memory import MemoryConfig, MemoryStore
+from src.memory.history import related_work
 from src.runtime import create_agent
 
 
@@ -93,7 +93,7 @@ class MemoryManagementTests(unittest.IsolatedAsyncioTestCase):
         item = await self.seed()
         agent = await self.make()
         foreign = MemoryStore(MemoryConfig(), self.root / "elsewhere")
-        with patch("src.memory_history.iter_entries", return_value=[]):
+        with patch("src.memory.history.iter_entries", return_value=[]):
             self.assertFalse(related_work(agent.memory, agent.session_id, "alpha.md", []))
             pinned = agent.memory.update(agent.session_id, item["ref"], item["revision"], "pin")
             self.assertIn("alpha.md", related_work(agent.memory, agent.session_id, "alpha.md", []))
@@ -170,7 +170,7 @@ class MemoryManagementTests(unittest.IsolatedAsyncioTestCase):
         review.write_bytes(review.read_bytes().replace(b"archive", b"pin"))
         with self.assertRaisesRegex(ValueError, "损坏"):
             agent.memory.catalog()
-        with self.assertLogs("src.memory_inject", level="WARNING"):
+        with self.assertLogs("src.memory.inject", level="WARNING"):
             await agent.run("alpha.md")
         self.assertNotIn(item["ref"], str(self.requests[-1]))
         self.assertEqual(agent.stopped_reason, "completed")

@@ -7,12 +7,12 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
-from .changes import (MAX_GUARDED_FILE_BYTES, atomic_write_bytes, content_revision,
-                      read_optional_bytes, reject_symbolic_path)
-from .memory_review import (_encode, _path as review_path, Review, encoded_reviews, load_reviews,
-                            parse_reviews, split_revision)
-from .memory_sediment import (_FRAME, _REF, _decode, _valid_plan, append_record, archive_frames,
-                             editing, get_entry, memory_directory, workspace_id)
+from ..changes import (MAX_GUARDED_FILE_BYTES, atomic_write_bytes, content_revision,
+                       read_optional_bytes, reject_symbolic_path)
+from .review import (_encode, _path as review_path, Review, encoded_reviews, load_reviews,
+                     parse_reviews, split_revision)
+from .sediment import (_FRAME, _REF, _decode, _valid_plan, append_record, archive_frames,
+                       editing, get_entry, memory_directory, workspace_id)
 
 
 def _check(store):

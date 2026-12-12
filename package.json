@@ -15,6 +15,7 @@
     "bin/",
     "scripts/npm-postinstall.js",
     "src/*.py",
+    "src/memory/*.py",
     "src/skills/",
     "run.py",
     "requirements.txt",

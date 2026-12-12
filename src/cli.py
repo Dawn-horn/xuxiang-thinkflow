@@ -24,7 +24,7 @@ from .compaction import CompactionConfig
 from .context import ContextManager
 from .conversation import ConversationContext
 from .interfaces import InterfaceConfig
-from .memory_inject import MemoryConfig
+from .memory import MemoryConfig
 from .interactive_controller import InteractiveController, add_input_bindings, slash_parts
 from .model_registry import (
     choose_model,
@@ -421,7 +421,7 @@ def set_thinking(agent: AgentLoop, value: str | int):
 
 
 def _memory_command(agent, arg, store=None):
-    from .memory_actions import user_action
+    from .memory.actions import user_action
     action, _, args = arg.strip().partition(" ")
     action = action or "list"
     if agent._run_active and action not in ("list", "show", "help", "cache", "status", "preview"):

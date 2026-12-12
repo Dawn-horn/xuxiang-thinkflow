@@ -11,7 +11,7 @@ import httpx
 
 from src.cli import handle_slash_command
 from src.desktop_service import DesktopService
-from src.memory_actions import cache_report, user_action
+from src.memory.actions import cache_report, user_action
 from src.runtime import create_agent
 from test_stream_state import Wire
 

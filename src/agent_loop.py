@@ -42,9 +42,9 @@ from .context_budget import estimate_message_tokens, estimate_request_tokens, es
 from .text_filter import MarkdownFenceCommandGate, SafeTextStreamFilter, strip_command_blocks
 from .interfaces import ExternalInterfaces, InterfaceConfig
 from .skills import SkillConfig, SkillManager
-from .memory_inject import MemoryConfig, MemoryStore
-from . import memory_tools
-from .memory_sediment import SedimentObserver
+from .memory import MemoryConfig, MemoryStore
+from .memory import tools as memory_tools
+from .memory.sediment import SedimentObserver
 from .plugins import load_plugins
 from .delivery import DeliveryChecks, package_projects, verify_delivery
 from .feedback import project_read_results, with_observation

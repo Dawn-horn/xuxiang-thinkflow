@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 from .compaction import CompactionConfig
 from .interfaces import CustomToolConfig, ImageGenerationConfig, WebInterfaceConfig
-from .memory_inject import MemoryConfig
+from .memory import MemoryConfig
 from .security import DEFAULT_ENV_PASSTHROUGH
 from .skills import SkillConfig
 from .tool_registry import BUILTIN_TOOL_SPECS

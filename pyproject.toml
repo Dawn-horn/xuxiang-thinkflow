@@ -27,7 +27,7 @@ thinkflow = "thinkflow.cli:main"
 
 [tool.setuptools]
 package-dir = { "thinkflow" = "src" }
-packages = ["thinkflow"]
+packages = ["thinkflow", "thinkflow.memory"]
 
 [tool.setuptools.package-data]
 thinkflow = ["skills/**/SKILL.md"]

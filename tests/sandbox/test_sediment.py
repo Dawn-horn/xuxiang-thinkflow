@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if __name__ == "__main__":
     sys.path.insert(0, str(ROOT))
 
-from src.memory_sediment import SedimentObserver, get_entry, iter_archive, iter_entries, memory_directory, workspace_id
+from src.memory.sediment import SedimentObserver, get_entry, iter_archive, iter_entries, memory_directory, workspace_id
 from src.runtime import create_agent
 from src.session import SessionStore
 

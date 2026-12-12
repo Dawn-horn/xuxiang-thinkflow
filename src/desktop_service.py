@@ -23,7 +23,7 @@ from .runtime import create_agent, resolve_system_prompt, build_agent_config
 from .runtime_context import portable_root, workspace_identity
 from .provider import normalize_max_tokens, thinking_kind, thinking_setting, thinking_label, validate_thinking_budget
 from .model_registry import merge_active_provider
-from .memory_inject import MemoryConfig
+from .memory import MemoryConfig
 from .goals import SessionAssistant
 from .configuration import RUNTIME_CONFIG_FIELDS, validate_runtime_settings
 from .desktop_terminal import DesktopTerminals
@@ -1122,7 +1122,7 @@ class DesktopService:
             return await self._assistant_action(method, params)
         if method in ("memory_backup", "memory_restore", "memory_share_preview",
                       "memory_share", "memory_cache", "memory_fact", "memory_access"):
-            from .memory_actions import dispatch_memory
+            from .memory.actions import dispatch_memory
             return await dispatch_memory(self, method, params)
         if method in ("memory_list", "memory_read", "memory_update"):
             self._require_input_target(params.get("session_id"), archived_allowed=True)

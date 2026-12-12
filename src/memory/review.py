@@ -8,8 +8,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .changes import MAX_GUARDED_FILE_BYTES, atomic_write_bytes, content_revision, read_optional_bytes
-from .memory_sediment import editing, get_entry, memory_directory, workspace_id
+from ..changes import MAX_GUARDED_FILE_BYTES, atomic_write_bytes, content_revision, read_optional_bytes
+from .sediment import editing, get_entry, memory_directory, workspace_id
 
 
 def _encode(value) -> bytes:

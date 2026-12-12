@@ -12,8 +12,8 @@ import re
 from contextlib import contextmanager
 from pathlib import Path, PureWindowsPath
 
-from .changes import reject_symbolic_path
-from .runtime_context import portable_root, thinkflow_home, workspace_identity
+from ..changes import reject_symbolic_path
+from ..runtime_context import portable_root, thinkflow_home, workspace_identity
 
 logger = logging.getLogger(__name__)
 WRITE_TOOLS = {"write", "append", "edit", "mkdir", "touch", "copy"}

@@ -11,10 +11,10 @@ import httpx
 
 from src.agent_loop import AgentConfig, AgentLoop
 from src.changes import content_revision
-from src.memory_archive import backup, restore, share, share_preview
-from src.memory_inject import MemoryConfig, MemoryStore
-from src.memory_review import Review, _encode
-from src.memory_sediment import (append_record, get_entry, get_facts, iter_archive,
+from src.memory import MemoryConfig, MemoryStore
+from src.memory.archive import backup, restore, share, share_preview
+from src.memory.review import Review, _encode
+from src.memory.sediment import (append_record, get_entry, get_facts, iter_archive,
                                  iter_entries, remember, workspace_id)
 from src.provider import ProviderConfig
 from src.security import SecurityPolicy

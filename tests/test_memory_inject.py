@@ -9,8 +9,9 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.memory_inject import (MEMORY_FOOTER, MEMORY_HEADER, MemoryConfig, MemoryStore,
-                               default_memory_files, inject_memory_observation)
+from src.memory import MemoryConfig, MemoryStore
+from src.memory.inject import (MEMORY_FOOTER, MEMORY_HEADER, default_memory_files,
+                               inject_memory_observation)
 
 
 class MemorySourceTests(unittest.TestCase):

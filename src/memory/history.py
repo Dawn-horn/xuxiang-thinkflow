@@ -7,8 +7,8 @@ import json
 import re
 from collections import Counter
 
-from .memory_review import Review, load_reviews, split_revision
-from .memory_sediment import get_entry, iter_archive, iter_entries
+from .review import Review, load_reviews, split_revision
+from .sediment import get_entry, iter_archive, iter_entries
 
 
 def _terms(text: str) -> set[str]:

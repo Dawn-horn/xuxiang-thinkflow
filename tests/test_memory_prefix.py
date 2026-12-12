@@ -10,7 +10,7 @@ from unittest.mock import patch
 import httpx
 
 from src.agent_loop import AgentConfig, AgentLoop
-from src.memory_inject import MemoryConfig
+from src.memory import MemoryConfig
 from src.message_projection import ANTHROPIC_THINKING_SOURCE
 from src.provider import ProviderConfig
 from test_stream_state import Wire
@@ -39,7 +39,7 @@ class MemoryPrefixTests(unittest.IsolatedAsyncioTestCase):
             refs.append("memory:fixture:" + query)
             return "RELATED-" + query
 
-        self.search = self.enterContext(patch("src.memory_inject.related_work", side_effect=search))
+        self.search = self.enterContext(patch("src.memory.inject.related_work", side_effect=search))
 
     def agent(self, protocol="openai", steering=None):
         config = AgentConfig(cwd=str(self.root), memory=MemoryConfig(auto_sediment=False),

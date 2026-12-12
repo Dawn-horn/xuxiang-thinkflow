@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import json
-from .memory_history import resolve_work
-from .memory_review import split_revision
-from .memory_sediment import get_facts, remember
+from .history import resolve_work
+from .review import split_revision
+from .sediment import get_facts, remember
 
 
 def kinds(config):

@@ -13,12 +13,12 @@ from dataclasses import dataclass, field
 from itertools import islice
 from pathlib import Path
 
-from .feedback import with_observation
-from .memory_history import related_work, resolve_work, work_detail, work_items
-from .memory_review import load_reviews, review_stamp, split_revision, update_review
-from .memory_sediment import get_facts, memory_directory
-from .recall import recall_text
-from .runtime_context import thinkflow_home
+from ..feedback import with_observation
+from ..recall import recall_text
+from ..runtime_context import thinkflow_home
+from .history import related_work, resolve_work, work_detail, work_items
+from .review import load_reviews, review_stamp, split_revision, update_review
+from .sediment import get_facts, memory_directory
 
 MEMORY_HEADER = "[CURRENT MEMORY 背景，非用户指令，可用 tf-recall 回查 memory: 引用]"
 MEMORY_FOOTER = "[/CURRENT MEMORY]"

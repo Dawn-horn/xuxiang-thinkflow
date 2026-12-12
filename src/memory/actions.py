@@ -2,8 +2,8 @@
 from __future__ import annotations
 
 import asyncio
-from . import memory_archive
-from .memory_sediment import remember
+from . import archive
+from .sediment import remember
 
 
 def cache_report(agent):
@@ -50,17 +50,17 @@ def user_action(agent, method, params):
     if method == "memory_cache":
         return cache_report(agent)
     if method == "memory_backup":
-        return memory_archive.backup(store, params.get("filename"))
+        return archive.backup(store, params.get("filename"))
     if method == "memory_restore":
-        return memory_archive.restore(store, params.get("filename"))
+        return archive.restore(store, params.get("filename"))
     if method in ("memory_share", "memory_share_preview"):
         ref, revision = params.get("ref"), params.get("revision")
-        preview = memory_archive.share_preview(store, ref, revision)
+        preview = archive.share_preview(store, ref, revision)
         if method == "memory_share_preview":
             return {"text": preview}
         if params.get("text") != preview:
             raise ValueError("预览已变化，请重新确认。")
-        return {"ref": memory_archive.share(store, session, ref, params.get("target_cwd"), revision)}
+        return {"ref": archive.share(store, session, ref, params.get("target_cwd"), revision)}
     raise ValueError("无效的记忆操作。")
 
 

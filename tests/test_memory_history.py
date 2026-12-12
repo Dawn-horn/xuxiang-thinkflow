@@ -13,7 +13,7 @@ import httpx
 from src.cli import handle_slash_command
 from src.context_budget import estimate_request_tokens
 from src.desktop_service import DesktopService
-from src.memory_history import related_work
+from src.memory.history import related_work
 from src.runtime import create_agent
 
 
@@ -165,7 +165,7 @@ class MemoryHistoryTests(unittest.IsolatedAsyncioTestCase):
                  "对局.json", "赛制.json", "卡牌.json"]
         entries = [{"receipts": [{"path": path}], "decisions": [], "steps": [], "ref": f"ref{i}",
                     "session_id": "other"} for i, path in enumerate(paths)]
-        with patch("src.memory_history.iter_entries", return_value=entries):
+        with patch("src.memory.history.iter_entries", return_value=entries):
             for query, index in [(r"打开 SRC\parser\index.ts", 3), ("请找卡牌.json", 6)]:
                 refs = []
                 excerpt = related_work(agent.memory, agent.session_id, query, refs)
@@ -178,7 +178,7 @@ class MemoryHistoryTests(unittest.IsolatedAsyncioTestCase):
         self.global_file.write_text("global-marker", encoding="utf-8")
         (self.workspace / "toolfile").write_text("tool-only-result", encoding="utf-8")
         self.answers.extend(['<tf-read id="1" path="toolfile" />', "Answer.", "More."])
-        with patch("src.memory_inject.related_work", wraps=related_work) as search:
+        with patch("src.memory.inject.related_work", wraps=related_work) as search:
             await agent.run("First question")
             self.assertEqual(search.call_count, 1)
             self.assertEqual(search.call_args.args[2], "First question")
@@ -200,7 +200,7 @@ class MemoryHistoryTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn(text, fixed)
         entry = {"ref": "memory:fixture", "session_id": "other", "steps": [], "receipts": [],
                  "decisions": ["缓存中禁止写入令牌", "缓存按会话失效", "缓存须记录来源"]}
-        with patch("src.memory_history.iter_entries", return_value=[entry]):
+        with patch("src.memory.history.iter_entries", return_value=[entry]):
             for limit in [0, 1, 90, 115, 800]:
                 agent.memory.config.recall_chars = limit
                 excerpt = related_work(agent.memory, agent.session_id, "缓存", [])
