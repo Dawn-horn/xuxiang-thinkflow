@@ -1,6 +1,9 @@
 const {_electron:electron} = require('playwright');
 const assert = require('node:assert/strict'), fs = require('node:fs'), path = require('node:path'), http = require('node:http');
-const root=path.resolve(__dirname,'../..'), directory=path.join(root,'temp',`desktop-composer-${Date.now()}`), workspace=path.join(directory,'workspace');
+const root = path.resolve(__dirname, '../..'), temp = path.join(root, 'temp');
+fs.mkdirSync(temp, { recursive: true });
+const directory = fs.mkdtempSync(path.join(temp, 'desktop-composer-'));
+const workspace = path.join(directory, 'workspace'), launcher = path.join(directory, 'launch.cjs');
 fs.mkdirSync(workspace,{recursive:true});
 let app,page,releaseCommand;const errors=[],checks=[];let modelRequests=0,catalogRequests=0;
 const server=http.createServer((request,response)=>{let raw='';request.on('data',chunk=>raw+=chunk);request.on('end',()=>{
@@ -15,8 +18,21 @@ const rpc=(method,params={})=>page.evaluate(({method,params})=>window.thinkflow.
 async function until(fn,label){const end=Date.now()+15000;while(Date.now()<end){if(await fn())return;await page.waitForTimeout(60);}throw new Error('Timeout: '+label);}
 async function shot(name){await page.waitForTimeout(280);await page.screenshot({path:path.join(directory,`${name}.png`),scale:'css'});}
 async function main(){
-  await new Promise(r=>server.listen(0,'127.0.0.1',r));const env={...process.env,THINKFLOW_TEST_USER_DATA:path.join(directory,'profile')};delete env.ELECTRON_RUN_AS_NODE;
-  app=await electron.launch({args:[path.join(root,'desktop')],env});page=await app.firstWindow();page.on('pageerror',e=>errors.push(e.message));
+  await new Promise(r=>server.listen(0,'127.0.0.1',r));const env={...process.env,THINKFLOW_HOME:directory,THINKFLOW_TEST_USER_DATA:path.join(directory,'profile')};delete env.ELECTRON_RUN_AS_NODE;
+  delete env.THINKFLOW_PORTABLE_ROOT;
+  const python = path.join(root, '.venv/Scripts/python.exe');
+  if (fs.existsSync(python)) env.THINKFLOW_PYTHON = python;
+  fs.writeFileSync(launcher, `
+    const { app, BrowserWindow } = require('electron');
+    BrowserWindow.prototype.show = function () {};
+    app.on('browser-window-created', (_, win) => win.webContents.setBackgroundThrottling(false));
+    require(${JSON.stringify(path.join(root, 'desktop/main.cjs'))});
+  `);
+  const memoryDir = path.join(directory, 'memory');
+  fs.mkdirSync(memoryDir);
+  fs.writeFileSync(path.join(memoryDir, 'MEMORY.md'), 'Portable composer memory fixture', 'utf8');
+  app=await electron.launch({args:[launcher],env});page=await app.firstWindow();page.on('pageerror',e=>errors.push(e.message));
+  assert.equal(await app.evaluate(({ app }) => app.getPath('userData')), env.THINKFLOW_TEST_USER_DATA);
   await page.waitForFunction(()=>document.getElementById('connection-label').textContent==='本地后端已连接');
   await app.evaluate(({dialog},cwd)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[cwd]});},workspace);await page.locator('#workspace').click();
   await page.locator('#settings-side').click();await page.locator('[name=model]').fill('fixture-a');await page.locator('[name=base_url]').fill(`http://127.0.0.1:${server.address().port}`);await page.locator('#settings-nav-advanced').click();await page.locator('#runtime-config').fill('{"compaction":{"max_input_tokens":20000}}');await page.locator('#save-settings').click();await page.waitForFunction(()=>!document.getElementById('settings-dialog').open);
@@ -30,14 +46,42 @@ async function main(){
   assert.equal(modelRequests,0);assert.equal(catalogRequests,1);checks.push('Model picker, explicit catalog retrieval and manual name use no model calls');
   await page.locator('#settings-top').click();await shot('models');await page.keyboard.press('Escape');
   await page.locator('#prompt').fill('执行授权命令，完成后说明结果。');await page.locator('#prompt').press('Enter');await until(()=>Boolean(releaseCommand),'waiting local stream');
-  await page.locator('#prompt').fill('这份草稿要原样保留。');assert.equal(await page.locator('#stop').isVisible(),false);assert.equal(await page.locator('#send').isVisible(),true);releaseCommand();
+  await page.locator('#prompt').fill('这份草稿要原样保留。');assert.equal(await page.locator('#stop').isVisible(),true);assert.equal(await page.locator('#send').isVisible(),true);releaseCommand();
   await page.locator('#approval').waitFor();assert.equal(await page.locator('#composer').isVisible(),false);assert.equal(await page.locator('#execution-summary').isVisible(),false);assert.equal(await page.locator('#approval-command').textContent(),'echo THINKFLOW_PERMISSION_OK');
   assert.equal(await page.locator('#prompt').inputValue(),'这份草稿要原样保留。');assert.equal(modelRequests,1);await shot('approval');
   await page.locator('#approve').click();await until(async()=>!['running','approval'].includes((await rpc('get_state')).status),'finish');
   assert.equal(await page.locator('#composer').isVisible(),true);assert.equal(await page.locator('#prompt').inputValue(),'这份草稿要原样保留。');assert.equal((await rpc('get_state')).ledger.find(item=>item.id==='1').exit_code,0);checks.push('Approval shows actual command in the input dock, preserves draft and executes after consent');
-  await page.locator('#context-label').hover();await until(()=>page.locator('#context-popover').isVisible(),'context hover');assert.match(await page.locator('#context-budget').textContent(),/20,000/);assert.match(await page.locator('#context-estimate-label').textContent(),/最近一次输入/);assert.ok((await rpc('get_state')).context.last_input_tokens_estimate>0);await shot('context');
-  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1000,700));await page.locator('#policy-button').click();await shot('permissions-1000');
-  const menu=await page.locator('#policy-popover').boundingBox();const size=await page.evaluate(()=>({width:innerWidth,height:innerHeight}));assert.ok(menu.x>=0&&menu.y>=0&&menu.x+menu.width<=size.width&&menu.y+menu.height<=size.height);checks.push('Context hover uses last actual request estimate and a separately named compaction threshold; small menus fit 1000×700');
-  assert.deepEqual(errors,[]);fs.writeFileSync(path.join(directory,'result.json'),JSON.stringify({passed:true,checks,errors,modelRequests,catalogRequests},null,2));console.log(JSON.stringify({directory,passed:true,checks,modelRequests,catalogRequests}));
+  await page.locator('#thinking-button').hover();
+  await page.locator('#thinking-popover').waitFor();
+  assert.equal(await page.locator('#context-window-label').textContent(), '20,000 token');
+  assert.match(await page.locator('#context-budget').textContent(), /20,000/);
+  assert.match(await page.locator('#context-estimate-label').textContent(), /最近一次输入/);
+  const contextState = await rpc('get_state');
+  assert.equal(contextState.config.compaction.max_input_tokens, 20000);
+  assert.ok(contextState.context.last_input_tokens_estimate > 0);
+  assert.ok(contextState.context.last_input_token_breakdown.memory > 0);
+  assert.match(await page.locator('#context-breakdown').textContent(), /记忆注入/);
+  await shot('context');
+  await page.getByRole('slider', { name: '输入整理阈值' }).press('End');
+  await until(async () => (await rpc('get_state')).config.compaction.max_input_tokens === 900000, 'context slider saves');
+  await page.waitForFunction(() => document.getElementById('context-budget').textContent.includes('900,000'));
+  assert.deepEqual((await rpc('get_state')).context.last_input_token_breakdown, contextState.context.last_input_token_breakdown);
+  assert.match(await page.locator('#context-breakdown').textContent(), /记忆注入/);
+  await app.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setSize(1000,700));
+  await page.locator('#thinking-button').click();
+  const size=await page.evaluate(()=>({width:innerWidth,height:innerHeight}));
+  const anchor=await page.locator('#thinking-button').boundingBox();
+  const thinking=await page.locator('#thinking-popover').boundingBox();
+  assert.ok(thinking.x>=0&&thinking.y>=0&&thinking.x+thinking.width<=size.width&&thinking.y+thinking.height<=anchor.y);
+  await page.keyboard.press('Escape');
+  await page.locator('#policy-button').click();await shot('permissions-1000');
+  const menu=await page.locator('#policy-popover').boundingBox();assert.ok(menu.x>=0&&menu.y>=0&&menu.x+menu.width<=size.width&&menu.y+menu.height<=size.height);checks.push('Context hover uses last actual request estimate and a separately named compaction threshold; both popovers fit at 1000×700');
+  assert.deepEqual(errors,[]);console.log(JSON.stringify({passed:true,checks,modelRequests,catalogRequests}));
 }
-main().catch(async error=>{console.error(error);if(page)await shot('failure').catch(()=>{});process.exitCode=1;}).finally(async()=>{if(app)await app.close();server.closeAllConnections();server.close();});
+main().catch(error => { console.error(error, errors); process.exitCode = 1; }).finally(async () => {
+  if (app) await app.close();
+  server.closeAllConnections();
+  server.close();
+  assert.equal(path.dirname(fs.realpathSync(directory)), fs.realpathSync(temp));
+  fs.rmSync(directory, { recursive: true, force: true, maxRetries: 5 });
+});

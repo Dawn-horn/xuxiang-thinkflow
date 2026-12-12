@@ -5,7 +5,9 @@ let state = { config: {}, messages: [], sessions: [], ledger: [], usage: {}, con
 let connected = false, busy = false, renderTimer, refreshTimer, toastTimer, lastErrorSeen = '';
 const activeTools = new Map();
 let draftKey = '', queue = [], queuePaused = true, sending = false;
-let composing = false, showArchived = false, messageContext = '', messageNodes = [], followBottom = true, localWarning = '';
+let showArchived = false, messageContext = '', messageNodes = [], followBottom = true, localWarning = '';
+const composingInputs = new WeakSet();
+const isComposing = event => event.isComposing || event.keyCode === 229 || composingInputs.has(event.target);
 let projectionStream = '', projectionSeq = -1, activityPhase = '', statusNotice = '', navigationGeneration = 0;
 const retiredStreams = new Set(), localFallback = new Map();
 const contextKey = source => JSON.stringify([source.workspace_key || source.cwd || '', source.session_id || 'new']);
@@ -44,7 +46,18 @@ const policies = {
 const number = value => new Intl.NumberFormat('zh-CN').format(Number(value) || 0);
 const running = () => ['running', 'approval'].includes(state.status);
 const currentSession = () => state.sessions?.find(item => item.id === state.session_id);
-const canRun = () => connected && state.cwd && state.config.base_url && state.config.model && !state.recovery_required && !state.settings_warning && !currentSession()?.archived;
+function runBlocker() {
+  if (!connected) return '请先连接本地后端';
+  if (!state.cwd) return '请先选择工作区';
+  if (state.recovery_required) return '请先核对上次中断的操作';
+  if (currentSession()?.archived) return '会话已归档，请先恢复';
+  if (state.settings_warning) return '请先在设置中处理配置警告';
+  if (!state.config.base_url || !state.config.model) return '请先打开设置 (Ctrl + ,) 填写模型和端点';
+  return '';
+}
+const canRun = () => !runBlocker();
+const answeringQuestion = () => state.status === 'awaiting_input' && queuePaused;
+const queueFull = () => !answeringQuestion() && queue.filter(item => item.status !== 'running').length >= 20;
 function element(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -108,14 +121,15 @@ function updateControls() {
   const active = running();
   for (const id of ['new-session', 'workspace', 'setup-workspace', 'settings-top', 'settings-side', 'setup-model']) $(id).disabled = busy || active || !connected;
   for (const id of ['fork', 'compact', 'export']) $(id).disabled = busy || active || !connected || !state.session_id || (id === 'fork' && state.recovery_required);
-  $('send').disabled = busy || sending || !canRun() || !$('prompt').value.trim() || queue.filter(item => item.status !== 'running').length >= 20 || Boolean(pendingInput);
-  $('send').hidden = active && !$('prompt').value.trim();
+  const blocker = runBlocker();
+  $('send').disabled = busy || sending || Boolean(blocker) || !$('prompt').value.trim() || queueFull() || Boolean(pendingInput);
   const delivery = $('input-delivery');
   delivery.hidden = !active;
   if (!active) delivery.value = 'steer';
-  const sendLabel = sending ? '提交中…' : active ? (delivery.value === 'steer' ? '补充当前任务' : '排队任务') : queue.some(item => item.status !== 'running') ? '加入队列' : '发送';
+  const sendLabel = sending ? '提交中…' : active ? (delivery.value === 'steer' ? '补充当前任务' : '排队任务') :
+    answeringQuestion() ? '回复当前问题' : queuePaused || queue.some(item => item.status !== 'running') ? '加入队列' : '发送';
   $('send').setAttribute('aria-label',sendLabel); $('send').title = sendLabel; $('send').classList.toggle('submitting',sending);
-  $('stop').hidden = !active || Boolean($('prompt').value.trim());
+  $('stop').hidden = !active;
   $('stop').disabled = busy || !connected;
   $('prompt').disabled = false;
   $('approve').disabled = busy || !connected;
@@ -129,11 +143,16 @@ function updateControls() {
   $('policy-button').disabled = $('settings-top').disabled;
   $('resume-queue').disabled = busy || sending || !canRun();
   $('pause-queue').disabled = busy || !connected;
+  for (const button of document.querySelectorAll('.queue-edit, .queue-remove')) button.disabled = busy || !connected;
   updateWorkspaceControls();
   updateMemoryControls();
   $('new-terminal').disabled = !connected || !state.cwd || terminalCreating;
-  const hint = active ? 'Enter 发送 · Shift + Enter 换行 · Alt + Enter 排队任务' : state.recovery_required ? '请先核对上次中断的操作' : !state.cwd ? '请先选择工作区' : !state.config.base_url || !state.config.model ? '请先在设置中连接模型端点' : currentSession()?.archived ? '会话已归档，请先恢复' : 'Enter 发送 · Shift + Enter 换行';
-  $('composer-hint').textContent = hint;
+  const action = blocker || (answeringQuestion() ? 'Enter 回复当前问题' :
+    !active && queuePaused ? '队列已暂停，提交后请点击「继续队列」' : '');
+  const hint = action || (active ? 'Enter 发送 · Shift + Enter 换行 · Alt + Enter 排队任务 · Esc 停止' : 'Enter 发送 · Shift + Enter 换行');
+  const hintNode = $('composer-hint');
+  if (hintNode.textContent !== hint) hintNode.textContent = hint;
+  hintNode.parentElement.classList.toggle('action-needed', Boolean(action));
   renderComposerControls();
 }
 function render() {
@@ -301,7 +320,6 @@ function renderApproval() {
   const pending = state.pending_approval;
   $('approval').hidden = !pending;
   $('composer').hidden = Boolean(pending);
-  document.querySelector('.context-footer').hidden = Boolean(pending);
   if (pending) $('execution-summary').hidden = true;
   if (pending) {
     if ($('approval').dataset.requestId !== pending.request_id) {
@@ -432,11 +450,11 @@ $('close-ledger').addEventListener('click', () => toggleLedger(false));
 $('execution-summary').addEventListener('click', () => { selectWorkspaceTab('execution'); toggleLedger(true); });
 $('dismiss-error').addEventListener('click', () => { $('error-banner').hidden = true; });
 $('prompt').addEventListener('input', () => { resizePrompt(); saveDraft(); updateControls(); });
-$('prompt').addEventListener('compositionstart', () => { composing = true; });
-$('prompt').addEventListener('compositionend', () => { composing = false; });
+document.addEventListener('compositionstart', event => composingInputs.add(event.target));
+document.addEventListener('compositionend', event => composingInputs.delete(event.target));
 $('input-delivery').addEventListener('change', updateControls);
 $('prompt').addEventListener('keydown', event => {
-  if (event.key !== 'Enter' || event.shiftKey || event.isComposing || composing || event.keyCode === 229) return;
+  if (event.key !== 'Enter' || event.shiftKey || isComposing(event)) return;
   if (event.altKey && !running()) return;
   event.preventDefault();
   submitComposer(event.altKey);
@@ -446,9 +464,10 @@ $('composer').addEventListener('submit', event => {
   submitComposer();
 });
 function submitComposer(queueNext = false) {
-  if (busy || sending || pendingInput || !canRun() || !$('prompt').value.trim()) return;
+  if (busy || sending || pendingInput || !$('prompt').value.trim()) return;
+  if (!canRun()) { toast('尚未发送。' + runBlocker()); return; }
   if ($('prompt').value.length > 200000) { showError('每条任务最多20万字符'); return; }
-  if (queue.filter(item => item.status !== 'running').length >= 20) { showError('最多20条待发任务，请先移除或等待执行。'); return; }
+  if (queueFull()) { showError('最多20条待发任务，请先移除或等待执行。'); return; }
   const delivery = queueNext || !running() ? 'follow_up' : $('input-delivery').value;
   submitPrompt($('prompt').value, { delivery });
 }
@@ -461,10 +480,11 @@ for (const [id, approved] of [['approve', true], ['reject', false]]) $(id).addEv
 });
 $('acknowledge-recovery').addEventListener('click', async () => { const result = await perform(() => api.request('acknowledge_recovery'), { notify: '已确认恢复；旧操作不会自动重放' }); if (result) $('error-banner').hidden = true; });
 document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !event.isComposing && !composing && running() && !document.querySelector('dialog[open]') && !activeComposerPopover && !$('more-menu').open && !$('terminal-panel').contains(event.target)) {
+  if (event.defaultPrevented || isComposing(event)) return;
+  if (event.key === 'Escape' && running() && !document.querySelector('dialog[open]') && !activeComposerPopover && !$('more-menu').open && !$('terminal-panel').contains(event.target)) {
     event.preventDefault(); $('stop').click(); return;
   }
-  if (!event.ctrlKey || event.altKey || event.isComposing || composing) return;
+  if (!event.ctrlKey || event.altKey) return;
   const key = event.key.toLowerCase();
   if (key === 'k') { event.preventDefault(); if (!$('command-dialog').open && !document.querySelector('dialog[open]')) openCommand(); }
   else if (document.querySelector('dialog[open]')) return;
@@ -504,10 +524,22 @@ function openCommand() {
 }
 function renderCommand() {
   const query = $('command-search').value.trim().toLowerCase(), list = $('command-results'); list.replaceChildren();
-  const actions = [['新建会话','new-session'],['设置','settings-top'],['选择工作区','workspace'],['最近工作区','recent-workspaces'],['查看文件','open-files'],['查看变更','open-changes'],['终端','toggle-terminal'],['查看执行账本','execution-summary'],['快捷键','show-shortcuts'],['创建分支','fork'],['压缩上下文','compact'],['导出会话','export']];
-  for (const [title,id] of actions.filter(([title]) => !query || title.includes(query))) {
+  const actions = [
+    ['新建会话','new-session'], ['设置','settings-side', () => openSettings()],
+    ['选择工作区','workspace'], ['最近工作区','recent-workspaces'],
+    ['管理记忆','open-memory', () => openMemory()], ['长期目标','open-memory', () => openMemory('goals')],
+    ['会话角色','open-memory', () => openMemory('roles')],
+    ['查看文件','open-files'], ['查看变更','open-changes'], ['终端','toggle-terminal'],
+    ['查看执行账本','execution-summary'], ['快捷键','show-shortcuts'],
+    ['创建分支','fork'], ['压缩上下文','compact'], ['导出会话','export']
+  ];
+  for (const [title,id,run] of actions.filter(([title]) => !query || title.includes(query))) {
     const button = element('button','command-result',title); button.disabled = $(id).disabled;
-    button.addEventListener('click', () => { $('command-dialog').close(); $(id).click(); }); list.append(button);
+    button.addEventListener('click', () => {
+      $('command-dialog').close();
+      if (run) run(); else $(id).click();
+    });
+    list.append(button);
   }
   for (const session of (state.sessions || []).filter(item => !query || (item.title || '新会话').toLowerCase().includes(query))) {
     const button = element('button','command-result',session.title || '新会话'); button.append(element('small','',session.archived ? '会话 · 已归档' : session.pinned ? '会话 · 已置顶' : '会话'));
@@ -524,8 +556,19 @@ function openRename() {
 function initializeNavigation() {
   $('toggle-sidebar').addEventListener('click', toggleSidebar);
   $('session-search').addEventListener('input', () => { renderSessions(); updateControls(); });
-  $('toggle-session-search').addEventListener('click', () => { const input = $('session-search'); input.hidden = !input.hidden; $('toggle-session-search').setAttribute('aria-expanded',String(!input.hidden)); if (!input.hidden) input.focus(); else { input.value = ''; renderSessions(); } });
-  $('session-search').addEventListener('keydown',event=>{if(event.key==='Escape'&&!event.isComposing){event.preventDefault();$('toggle-session-search').click();$('toggle-session-search').focus();}});
+  $('toggle-session-search').addEventListener('click', () => {
+    const input = $('session-search');
+    input.hidden = !input.hidden;
+    $('toggle-session-search').setAttribute('aria-expanded', String(!input.hidden));
+    if (!input.hidden) input.focus();
+    else { input.value = ''; renderSessions(); updateControls(); }
+  });
+  $('session-search').addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || isComposing(event)) return;
+    event.preventDefault();
+    $('toggle-session-search').click();
+    $('toggle-session-search').focus();
+  });
   $('show-archived').addEventListener('click', () => { showArchived = !showArchived; $('show-archived').setAttribute('aria-pressed',String(showArchived)); $('show-archived').textContent = showArchived ? '隐藏归档' : '显示归档'; renderSessions(); updateControls(); });
   $('rename-current').addEventListener('click', openRename);
   $('cancel-rename').addEventListener('click', () => $('rename-dialog').close());
@@ -535,7 +578,13 @@ function initializeNavigation() {
   $('open-command').addEventListener('click', openCommand);
   $('close-command').addEventListener('click', () => $('command-dialog').close());
   $('command-search').addEventListener('input',renderCommand);
-  $('command-search').addEventListener('keydown',event => { if (event.key === 'ArrowDown') { event.preventDefault(); $('command-results').querySelector('button:not(:disabled)')?.focus(); } if (event.key === 'Enter') { event.preventDefault(); $('command-results').querySelector('button:not(:disabled)')?.click(); } });
+  $('command-search').addEventListener('keydown', event => {
+    if (isComposing(event) || !['ArrowDown', 'Enter'].includes(event.key)) return;
+    event.preventDefault();
+    const first = $('command-results').querySelector('button:not(:disabled)');
+    if (event.key === 'ArrowDown') first?.focus();
+    else first?.click();
+  });
   $('command-results').addEventListener('keydown',event => { if (!['ArrowDown','ArrowUp'].includes(event.key)) return; event.preventDefault(); const buttons = [...$('command-results').querySelectorAll('button:not(:disabled)')], index = buttons.indexOf(document.activeElement); buttons[(index + (event.key === 'ArrowDown' ? 1 : -1) + buttons.length) % buttons.length]?.focus(); });
   $('show-shortcuts').addEventListener('click', () => { $('more-menu').open = false; $('shortcuts-dialog').showModal(); });
   $('close-shortcuts').addEventListener('click', () => $('shortcuts-dialog').close());

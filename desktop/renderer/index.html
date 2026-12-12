@@ -302,30 +302,30 @@
               </div>
             </section>
             <div class="input-extras" id="input-extras">
+              <section aria-live="polite" class="input-notice" hidden="" id="input-receipt-panel">
+                <span id="input-receipt-status"></span>
+                <div>
+                  <button class="text-button" hidden id="restore-unreceived-input">返回草稿</button>
+                  <button class="text-button" id="query-input-receipt">查询回执</button>
+                  <button class="text-button" hidden id="retry-input">重试同一提交</button>
+                  <button class="text-button" id="edit-pending-input">查看内容</button>
+                </div>
+              </section>
               <section aria-label="待发队列" class="queue-panel" hidden="" id="queue-panel">
                 <div class="queue-heading">
                   <span id="queue-status"></span>
+                  <span id="queue-reason"></span>
                   <div>
                     <button class="text-button" id="pause-queue">暂停队列</button
                     ><button class="text-button" id="resume-queue">继续队列</button>
                   </div>
                 </div>
                 <ol id="queue-list"></ol>
-                <p id="queue-reason">当前任务成功完成后，按顺序继续。</p>
-              </section>
-              <section aria-live="polite" class="input-notice" hidden="" id="input-receipt-panel">
-                <span id="input-receipt-status"></span>
-                <div>
-                  <button class="text-button" id="query-input-receipt">查询回执</button
-                  ><button class="text-button" hidden="" id="retry-input">重试同一提交</button
-                  ><button class="text-button" hidden="" id="restore-unreceived-input">
-                    返回草稿</button
-                  ><button class="text-button" id="edit-pending-input">查看内容</button>
-                </div>
               </section>
               <button class="legacy-input-notice" hidden="" id="legacy-input-notice">
                 发现旧版待发内容，请手动核对迁移 →
               </button>
+              <button class="legacy-input-notice" hidden id="restore-startup-draft">取回启动页草稿</button>
               <button class="legacy-input-notice" id="memory-reminder" hidden></button>
               <div
                 aria-label="已引用文件"
@@ -343,6 +343,9 @@
                 placeholder="描述任务，或引用文件开始…"
                 rows="2"
               ></textarea>
+              <div class="context-footer">
+                <span id="composer-hint" role="status"></span>
+              </div>
               <div class="composer-footer">
                 <div class="composer-options">
                   <button
@@ -404,10 +407,11 @@
                   </select>
                   <button
                     aria-label="停止"
+                    aria-keyshortcuts="Escape"
                     class="stop-button"
                     hidden=""
                     id="stop"
-                    title="停止"
+                    title="停止当前任务 (Esc)"
                     type="button"
                   >
                     <svg
@@ -455,9 +459,6 @@
                 </div>
               </div>
             </form>
-            <footer class="context-footer">
-              <span id="composer-hint">Enter 发送 · Shift + Enter 换行</span>
-            </footer>
           </main>
           <aside
             aria-hidden="true"
@@ -1104,6 +1105,8 @@
           <dd>Enter 或 Ctrl + Enter</dd>
           <dt>运行中排队任务</dt>
           <dd>Alt + Enter</dd>
+          <dt>停止当前任务并保留草稿</dt>
+          <dd>Esc</dd>
           <dt>换行</dt>
           <dd>Shift + Enter</dd>
           <dt>文件面板</dt>
@@ -1114,7 +1117,7 @@
           <dd>Ctrl + `</dd>
         </dl>
         <p class="field-hint">
-          运行中不能切换会话或工作区。后续任务加入队列，当前任务成功完成后才继续。
+          运行中不能切换会话或工作区。Enter 默认补充当前任务，Alt + Enter 将后续任务加入队列。在会话筛选框内按 Esc 只会收起筛选。
         </p>
       </div>
     </dialog>
