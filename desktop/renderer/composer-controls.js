@@ -25,8 +25,7 @@ function openComposerPopover(id, anchorId, focus = false) {
   if (focus) (popup.querySelector('input') || popup.querySelector('[aria-pressed=true]:not(:disabled)') || popup.querySelector('button:not(:disabled)')).focus();
 }
 async function saveQuickConfig(patch, close = true) {
-  const {has_api_key,...config} = state.config;
-  const result = await perform(() => api.request('configure',{...config,...patch}));
+  const result = await perform(() => api.request('configure', patch));
   if (result && close) closeComposerPopover(true);
   return result;
 }

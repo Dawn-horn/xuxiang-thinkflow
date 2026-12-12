@@ -20,8 +20,8 @@ async function main() {
   let page = await launch();
   let state = await page.evaluate(() => window.thinkflow.request('get_state'));
   assert.match(state.settings_warning, /无法解锁/); assert.equal(state.config.has_api_key, false);
-  assert.equal(await page.locator('#settings-top').isDisabled(), false);
-  await page.locator('#settings-top').click();
+  assert.equal(await page.locator('#settings-side').isDisabled(), false);
+  await page.locator('#settings-side').click();
   await page.locator('[name=api_key]').fill('fake-replacement-secret');
   await page.locator('#save-settings').click();
   await page.waitForFunction(() => !document.getElementById('settings-dialog').open);

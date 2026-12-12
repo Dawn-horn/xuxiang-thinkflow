@@ -8,7 +8,7 @@ let draftKey = '', queue = [], queuePaused = true, sending = false;
 let composing = false, showArchived = false, messageContext = '', messageNodes = [], followBottom = true, localWarning = '';
 let projectionStream = '', projectionSeq = -1, activityPhase = '', statusNotice = '', navigationGeneration = 0;
 const retiredStreams = new Set(), localFallback = new Map();
-const contextKey = source => JSON.stringify([source.cwd || '', source.session_id || 'new']);
+const contextKey = source => JSON.stringify([source.workspace_key || source.cwd || '', source.session_id || 'new']);
 const storagePrefix = 'thinkflow-v07:';
 function readLocal(key, fallback) {
   if (localFallback.has(key)) return localFallback.get(key);

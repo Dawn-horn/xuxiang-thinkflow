@@ -135,3 +135,43 @@ test('config rejects credentials, foreign protocols, path overrides, and invalid
   for (const max_run_turns of [0, -1, 1001, 1.5]) assert.throws(() => normalizeConfig({ ...DEFAULTS, max_run_turns }));
   assert.equal(normalizeConfig({ ...DEFAULTS, api_key: 'never-return', data_dir: 'ignored' }).api_key, undefined);
 });
+
+test('preset patches persist and only reuse a key on the same endpoint origin', t => {
+  const directory = temporarySettings(t);
+  const store = new SettingsStore(directory, encrypted);
+  const validateParams = ipcValidation();
+  const base_url = 'http://127.0.0.1:10001/v1';
+  const providers = {
+    local: { provider: 'openai', base_url: 'http://127.0.0.1:10001/proxy', model: 'small', supported_efforts: ['low'] },
+    remote: { provider: 'openai', base_url: 'http://127.0.0.1:10002/v1', model: 'large', supported_efforts: ['off', 'high'] },
+  };
+  const initial = { base_url, model: 'initial', providers, memory: { enabled: false }, api_key: 'key-for-local' };
+  validateParams('configure', initial);
+  store.save(store.prepare(initial));
+
+  const selectLocal = { active_provider: 'local' };
+  validateParams('configure', selectLocal);
+  const local = store.prepare(selectLocal);
+  assert.equal(local.backend.base_url, providers.local.base_url);
+  assert.equal(local.backend.model, 'small');
+  assert.equal(local.backend.thinking_mode, 'enabled');
+  assert.equal(local.backend.reasoning_effort, 'low');
+  assert.equal(local.backend.api_key, initial.api_key);
+  store.save(local);
+
+  const remote = store.prepare({ active_provider: 'remote' });
+  assert.equal(remote.backend.base_url, providers.remote.base_url);
+  assert.equal(remote.backend.thinking_mode, 'disabled');
+  assert.equal(remote.backend.api_key, '');
+  assert.equal(remote.encrypted_key, '');
+  store.save(remote);
+
+  const restarted = new SettingsStore(directory, encrypted); restarted.load();
+  assert.deepEqual(restarted.backendConfig(), remote.backend);
+  assert.deepEqual(restarted.current.config.memory, initial.memory);
+  const invalid = { ...providers, remote: { ...providers.remote, supported_efforts: ['unknown'] } };
+  assert.throws(() => restarted.prepare({ providers: invalid }), /非法思考强度/);
+  const deleted = restarted.prepare({ providers: { local: providers.local } });
+  assert.equal(deleted.config.active_provider, '');
+  assert.equal(deleted.config.model, 'large');
+});

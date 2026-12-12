@@ -60,6 +60,36 @@ test('restart restores last workspace and session without a run request', async 
   assert.deepEqual(requests.map(item => item.method), ['open_workspace']);
 });
 
+test('portable navigation remaps in-package workspaces and keeps outside paths', async t => {
+  const { root, other } = fixture(t);
+  const original = path.join(root, 'portable');
+  const relocated = path.join(root, 'relocated 便携');
+  const workspace = path.join(original, 'workspace');
+  fs.mkdirSync(workspace, { recursive: true });
+  const profile = packageRoot => path.join(packageRoot, '.thinkflow-home', 'desktop');
+  const store = new NavigationStore(profile(original), original);
+  store.remember({ cwd: other, session_id: second });
+  store.remember({ cwd: workspace, session_id: first });
+  const saved = JSON.parse(fs.readFileSync(store.file, 'utf8'));
+  assert.equal(saved.last_workspace, 'workspace');
+  assert.equal(saved.workspaces[1].path, other);
+
+  fs.renameSync(original, relocated);
+  const movedStore = new NavigationStore(profile(relocated), relocated);
+  movedStore.load();
+  const movedWorkspace = path.join(relocated, 'workspace');
+  assert.equal(movedStore.registered(movedWorkspace).last_session_id, first);
+  assert.equal(movedStore.registered(workspace), null);
+  assert.equal(movedStore.registered(other).last_session_id, second);
+  const result = await restoreWorkspace({ request: async (_method, params) => params }, movedStore);
+  assert.deepEqual(result.state, { cwd: movedWorkspace, session_id: first });
+
+  saved.last_workspace = '../other';
+  saved.workspaces[0].path = '../other';
+  fs.writeFileSync(movedStore.file, JSON.stringify(saved), 'utf8');
+  assert.throws(() => movedStore.load(), /无法读取/);
+});
+
 test('missing or unavailable directories are skipped with warning without rewriting history', async t => {
   const { root, workspace, store } = fixture(t);
   store.remember({ cwd: workspace, session_id: first });

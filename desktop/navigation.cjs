@@ -3,31 +3,48 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
 const SESSION_ID = /^[a-f0-9]{32}$/;
-function normalizeNavigation(data) {
+function relativeWorkspace(root, directory) {
+  const relative = path.relative(root, directory);
+  if (path.isAbsolute(relative) || relative === '..' || relative.startsWith(`..${path.sep}`)) return null;
+  return relative || '.';
+}
+
+function resolveWorkspace(directory, portableRoot) {
+  if (path.isAbsolute(directory)) return path.resolve(directory);
+  if (portableRoot && directory) {
+    const resolved = path.resolve(portableRoot, directory);
+    if (relativeWorkspace(portableRoot, resolved) !== null) return resolved;
+  }
+  throw new Error('导航目录无效');
+}
+
+function normalizeNavigation(data, portableRoot = null) {
   if (!data || data.version !== 1 || !Array.isArray(data.workspaces) || data.workspaces.length > 20 || typeof data.last_workspace !== 'string') throw new Error('导航格式不正确');
   const seen = new Set();
   const workspaces = data.workspaces.map(item => {
-    if (!item || typeof item.path !== 'string' || item.path.length > 32768 || !path.isAbsolute(item.path) || typeof item.last_session_id !== 'string' || (item.last_session_id && !SESSION_ID.test(item.last_session_id))) throw new Error('导航字段无效');
-    const directory = path.resolve(item.path);
+    if (!item || typeof item.path !== 'string' || item.path.length > 32768 || typeof item.last_session_id !== 'string' || (item.last_session_id && !SESSION_ID.test(item.last_session_id))) throw new Error('导航字段无效');
+    const directory = resolveWorkspace(item.path, portableRoot);
     const key = process.platform === 'win32' ? directory.toLowerCase() : directory;
     if (seen.has(key)) throw new Error('导航目录重复');
     seen.add(key);
     return { path: directory, last_session_id: item.last_session_id };
   });
-  if (data.last_workspace && !workspaces.some(item => item.path === data.last_workspace)) throw new Error('上次工作区不在历史中');
-  return { version: 1, last_workspace: data.last_workspace, workspaces };
+  const last_workspace = data.last_workspace ? resolveWorkspace(data.last_workspace, portableRoot) : '';
+  if (last_workspace && !workspaces.some(item => item.path === last_workspace)) throw new Error('上次工作区不在历史中');
+  return { version: 1, last_workspace, workspaces };
 }
 
 class NavigationStore {
-  constructor(directory) {
+  constructor(directory, portableRoot = null) {
     this.file = path.join(directory, 'navigation.json');
+    this.portableRoot = portableRoot;
     this.current = { version: 1, last_workspace: '', workspaces: [] };
     this.loadFailed = false;
     this.recoveryBackup = '';
   }
   load() {
     if (!fs.existsSync(this.file)) return;
-    try { this.current = normalizeNavigation(JSON.parse(fs.readFileSync(this.file, 'utf8'))); }
+    try { this.current = normalizeNavigation(JSON.parse(fs.readFileSync(this.file, 'utf8')), this.portableRoot); }
     catch { this.loadFailed = true; throw new Error('本地工作区历史无法读取，navigation.json 原文件已保留；请选择工作区继续。'); }
   }
   registered(directory) {
@@ -56,9 +73,18 @@ class NavigationStore {
   save() {
     fs.mkdirSync(path.dirname(this.file), { recursive: true });
     const temp = `${this.file}.tmp`;
-    fs.writeFileSync(temp, JSON.stringify(this.current, null, 2), { mode: 0o600 });
+    let persisted = this.current;
+    if (this.portableRoot) {
+      const encode = directory => directory && (relativeWorkspace(this.portableRoot, directory) ?? directory);
+      persisted = {
+        ...this.current,
+        last_workspace: encode(this.current.last_workspace),
+        workspaces: this.current.workspaces.map(item => ({ ...item, path: encode(item.path) })),
+      };
+    }
+    fs.writeFileSync(temp, JSON.stringify(persisted, null, 2), { mode: 0o600 });
     // Validate the file written by this process before replacing persisted history.
-    normalizeNavigation(JSON.parse(fs.readFileSync(temp, 'utf8')));
+    normalizeNavigation(JSON.parse(fs.readFileSync(temp, 'utf8')), this.portableRoot);
     fs.renameSync(temp, this.file);
   }
 }
