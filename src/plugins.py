@@ -9,6 +9,16 @@ import re
 import sys
 
 from .interfaces import CustomToolConfig
+from .portable_environment import is_embedded_python
+
+
+_PORTABLE_SCRIPT = (
+    "import os, runpy, sys\n"
+    "del sys.argv[0]\n"
+    "script = sys.argv[0]\n"
+    "sys.path.insert(0, os.path.dirname(os.path.abspath(script)))\n"
+    "runpy.run_path(script, run_name='__main__')"
+)
 
 
 @dataclass(frozen=True)
@@ -35,10 +45,14 @@ def _tool(entry: dict, directory: Path) -> CustomToolConfig:
     if argv[0] == "python":
         # Desktop ships a separate interpreter; the frozen service is not a Python CLI.
         python = os.environ.get("THINKFLOW_PYTHON")
-        if not python and getattr(sys, "frozen", False):
+        is_script = len(argv) > 1 and not argv[1].startswith("-")
+        if is_script and is_embedded_python(python or sys.executable):
+            # Embedded Python skips the script directory in its isolated search path.
+            argv[1:1] = ["-c", _PORTABLE_SCRIPT]
+        elif not python and getattr(sys, "frozen", False):
             runtime = Path(sys.executable).parent / "python"
             python = str(runtime / "python.exe")
-            if len(argv) > 1 and not argv[1].startswith("-"):
+            if is_script:
                 argv.insert(1, str(runtime / "thinkflow_stdin.py"))
         argv[:1] = [python or sys.executable, "-X", "utf8"]
     return CustomToolConfig(name, description, parameters, argv,

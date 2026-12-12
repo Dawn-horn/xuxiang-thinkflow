@@ -21,6 +21,7 @@ from .parser import Command
 from .security import SecurityPolicy
 from .output_capture import OutputCapture
 from .output_store import OutputStore
+from .portable_environment import is_embedded_python
 from .process_owner import spawn_owned, stop_owned
 from .file_observations import ReadObservation, read_file_range
 from .workspace_search import iter_entries
@@ -663,16 +664,19 @@ class Executor:
                        os.path.join(runtime, "thinkflow_stdin.py")]
         else:
             command = [sys.executable, "-X", "utf8", "-"]
-        if ref is None:
+        if ref is None and not is_embedded_python(command[0]):
             return await self._run_process(command, shell=False, tool="python", stdin=code)
-        if self.request_text is None:
-            return ExecutionResult(False, tool="python", error="A request reference needs a conversation.")
-        try:
-            data = self.request_text(ref)
-        except ValueError as error:
-            return ExecutionResult(False, tool="python", error=str(error))
+        data = ""
+        if ref is not None:
+            if self.request_text is None:
+                return ExecutionResult(False, tool="python", error="A request reference needs a conversation.")
+            try:
+                data = self.request_text(ref)
+            except ValueError as error:
+                return ExecutionResult(False, tool="python", error=str(error))
         # A byte length separates source from data on the same pipe. Neither
         # payload uses a temporary file or the operating system's argv budget.
+        # Embedded Python also needs the dynamic cwd entry normally added by Python -.
         bootstrap = (
             "import sys\n"
             "source = sys.stdin.buffer.read(int(sys.stdin.buffer.readline()))\n"

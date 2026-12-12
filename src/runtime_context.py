@@ -1,4 +1,4 @@
-﻿from __future__ import annotations
+from __future__ import annotations
 
 import hashlib
 import os
@@ -17,10 +17,24 @@ def thinkflow_home() -> Path:
     return (Path.home() / ".thinkflow").resolve()
 
 
+def portable_root() -> Path | None:
+    raw = os.environ.get("THINKFLOW_PORTABLE_ROOT")
+    return Path(raw).resolve() if raw else None
+
+
+def workspace_identity(resolved: Path, root: Path | None) -> str:
+    """Keep the identity of a workspace inside a portable folder stable when moved."""
+    if root is not None and resolved.is_relative_to(root):
+        relative = resolved.relative_to(root)
+        return "portable:" + Path(os.path.normcase(relative)).as_posix()
+    return str(resolved)
+
+
 def cwd_session_path(cwd: str) -> Path:
     resolved = Path(cwd).expanduser().resolve()
-    digest = hashlib.sha1(str(resolved).encode("utf-8")).hexdigest()[:12]
-    safe_name = resolved.name or "root"
+    identity = workspace_identity(resolved, portable_root())
+    digest = hashlib.sha1(identity.encode("utf-8")).hexdigest()[:12]
+    safe_name = "portable" if identity == "portable:." else resolved.name or "root"
     return thinkflow_home() / "sessions" / f"{safe_name}-{digest}" / "session.json"
 
 

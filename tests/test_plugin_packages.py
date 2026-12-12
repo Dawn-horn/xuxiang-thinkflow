@@ -1,9 +1,11 @@
 """Opt-in manifests, effective settings and selected tool schemas."""
 import json
+import os
 from pathlib import Path
+import sys
 import tempfile
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from src.runtime import create_agent, effective_config
 from src.tool_registry import ToolSpec
@@ -60,6 +62,28 @@ class PluginPackageTests(unittest.IsolatedAsyncioTestCase):
         self.manifest([self.tool, self.tool])
         with self.assertRaisesRegex(ValueError, 'already registered: note_lookup'):
             self.agent(self.config)
+
+    async def test_portable_python_plugin_imports_sibling_script(self):
+        interpreter = Path(sys.executable).resolve()
+        root = interpreter.parent.parent.parent
+        if interpreter != root / ".runtime/python/python.exe" or not sys.flags.isolated:
+            self.skipTest("run using the portable Windows Python runtime")
+        (self.pack / 'helper.py').write_text('value = "工作区插件"', encoding='utf8')
+        (self.pack / 'lookup.py').write_text('''
+import json, sys, __main__, helper
+from pathlib import Path
+assert __main__.__dict__ is globals()
+assert Path(sys.argv[0]) == Path(__file__)
+print(json.dumps([helper.value, sys.argv[1:], json.load(sys.stdin)]))
+''', encoding='utf8')
+        self.manifest([{**self.tool, 'command': ['python', './lookup.py', '参数']}])
+        with patch.dict(os.environ, {'THINKFLOW_PORTABLE_ROOT': str(root),
+                                     'THINKFLOW_PYTHON': str(interpreter),
+                                     'PATH': str(self.root)}):
+            agent = self.agent(self.config)
+            result = await agent.tool_registry.execute('note_lookup', {})
+        self.assertTrue(result.success, result.error)
+        self.assertEqual(json.loads(result.stdout), ['工作区插件', ['参数'], {}])
 
     async def test_filter_before_rendering_and_respect_sdk_overrides(self):
         for protocol in ('openai', 'anthropic'):

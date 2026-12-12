@@ -18,6 +18,8 @@ _PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, _PROJECT_DIR)
 
 from src.cli import main
+from src.portable_environment import load_portable_keys
 
 if __name__ == "__main__":
+    load_portable_keys()
     main()

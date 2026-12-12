@@ -16,10 +16,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.cli import handle_slash_command, select_session
 from src.parser import Command
 from src.runtime import create_agent
+from src.runtime_context import cwd_session_path
 from src.session import SessionStore
 
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+class PortableSessionPathTests(unittest.TestCase):
+    def test_cli_session_paths_survive_moving_the_portable_folder(self):
+        with tempfile.TemporaryDirectory(prefix="thinkflow-portable-cli-") as temp:
+            parent = Path(temp).resolve()
+            original = parent / "original"
+            moved = parent / "moved 便携"
+            inside = original / "project"
+            outside = parent / "external"
+            inside.mkdir(parents=True)
+            outside.mkdir()
+
+            def relative_sessions(package):
+                environment = {"THINKFLOW_PORTABLE_ROOT": str(package), "THINKFLOW_HOME": str(package / ".thinkflow-home")}
+                with patch.dict(os.environ, environment):
+                    return [cwd_session_path(directory).relative_to(package)
+                            for directory in (package, package / "project", outside)]
+
+            expected = relative_sessions(original)
+            original.rename(moved)
+            self.assertEqual(relative_sessions(moved), expected)
 
 
 class CLIProcessTests(unittest.TestCase):

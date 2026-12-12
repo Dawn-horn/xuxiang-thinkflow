@@ -60,6 +60,41 @@ class PythonSelection(unittest.IsolatedAsyncioTestCase):
                         self.assertEqual(prefix, sys.prefix)
                         self.assertEqual(actual_stdin, stdin)
 
+    async def test_portable_interpreter_imports_from_current_workspace(self):
+        interpreter = Path(sys.executable).resolve()
+        root = interpreter.parent.parent.parent
+        if interpreter != root / ".runtime/python/python.exe" or not sys.flags.isolated:
+            self.skipTest("run using the portable Windows Python runtime")
+        with tempfile.TemporaryDirectory() as workspace:
+            directory = Path(workspace)
+            (directory / 'local_module.py').write_text('value = 42', encoding='utf8')
+            (directory / 'child').mkdir()
+            (directory / 'child' / 'child_module.py').write_text('value = 43', encoding='utf8')
+            executor = Executor(workspace)
+            self.addCleanup(executor.close)
+            original = "中文\r\n\0🐈\r尾"
+            executor.request_text = {'request:1': original}.__getitem__
+            code = '''
+import json, os, sys, __main__, local_module
+assert __main__.__dict__ is globals()
+assert sys.argv == ['-'] and __file__ == '<stdin>'
+assert local_module.value == 42
+os.chdir('child')
+import child_module
+assert child_module.value == 43
+print(json.dumps([sys.executable, sys.stdin.read()]))
+'''
+            with patch.dict(os.environ, {'THINKFLOW_PORTABLE_ROOT': str(root),
+                                         'THINKFLOW_PYTHON': str(interpreter),
+                                         'PATH': workspace}):
+                for ref, expected in ((None, ''), ('request:1', original)):
+                    with self.subTest(ref=ref):
+                        result = await executor.python(code, ref=ref)
+                        self.assertTrue(result.success, result.error)
+                        executable, stdin = json.loads(result.stdout)
+                        self.assertEqual(Path(executable).resolve(), interpreter)
+                        self.assertEqual(stdin, expected)
+
 
 RUNTIME = os.environ.get('THINKFLOW_TEST_PYTHON_RUNTIME')
 
