@@ -14,7 +14,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
-from .runtime_context import cwd_session_path
+from .runtime_context import cwd_session_path, portable_root, workspace_identity
 from .output_store import OutputStore
 from .session_delta import snapshot_changes, apply_changes
 
@@ -58,6 +58,8 @@ class SessionStore:
         self._saved_snapshot = None
         self._saved_source = None
         self._checkpoint_id = ''
+        self.cli_pending: list[str] = []
+        self.workspace = workspace_identity(self.cwd.resolve(), portable_root())
 
     def bind(self, agent):
         """Persist execution boundaries without replacing the host's event view."""
@@ -184,6 +186,8 @@ class SessionStore:
     def _read_snapshot(path):
         with path.open('r', encoding='utf-8-sig') as stream:
             snapshot = json.load(stream)
+        if not isinstance(snapshot, dict):
+            raise ValueError(f"会话快照格式无效：{path}")
         checkpoint_id = snapshot.pop('_thinkflow_checkpoint', '')
         changes = path.with_suffix('.changes.jsonl')
         if checkpoint_id and changes.exists():
@@ -196,6 +200,27 @@ class SessionStore:
                     if entry['checkpoint'] == checkpoint_id:
                         apply_changes(snapshot, entry['changes'])
         return snapshot, checkpoint_id
+
+    @staticmethod
+    def _snapshot_kind(snapshot: dict) -> str:
+        """Distinguish our checkpoints from other JSON in a custom session directory."""
+        messages = snapshot.get('messages')
+        if not isinstance(messages, list):
+            return ''
+        if 'desktop' in snapshot:
+            # Desktop navigation validates message bodies on resume and must
+            # still be able to report a skipped, damaged desktop session.
+            return 'desktop' if isinstance(snapshot['desktop'], dict) and snapshot['desktop'].get('cwd') else ''
+        if not all(isinstance(message, dict) and isinstance(message.get('role'), str) for message in messages):
+            return ''
+        if snapshot.get('_thinkflow_workspace'):
+            return 'cli'
+        # Before workspace identities were recorded, v1 carried the tool context
+        # and execution IDs. An arbitrary list of chat messages is not a session.
+        if (snapshot.get('version') == 1 and isinstance(snapshot.get('context'), dict)
+                and isinstance(snapshot.get('executed_ids'), list)):
+            return 'cli'
+        return ''
 
     def _append_changes(self, changes):
         entry = {'checkpoint': self._checkpoint_id, 'changes': changes}
@@ -223,25 +248,54 @@ class SessionStore:
                 start = text[:89] + '…' if len(text) > 90 else text
                 break
         desktop = snapshot.get('desktop', {})
-        info = {'start': start, 'messages': len(messages),
+        info = {'start': start, 'messages': len(messages), 'kind': cls._snapshot_kind(snapshot),
+                'workspace': snapshot.get('_thinkflow_workspace', desktop.get('cwd')),
+                'cli_pending_count': len(snapshot.get('cli_pending', [])), 'archive': '_history_digest' in snapshot,
                 'records': len((snapshot.get('context', {}) or {}).get('records', []) or []),
                 'turn_count': int(snapshot.get('turn_count', 0) or 0), 'digest': digest,
                 'desktop': {name: desktop[name] for name in
                             ('id', 'cwd', 'title', 'title_custom', 'pinned', 'archived', 'updated_at')
                             if name in desktop}}
         cls._write_json_atomic(path.with_suffix('.index'),
-                               {'version': 2, 'source': cls._source_signature(path), 'info': info})
+                               {'version': 4, 'source': cls._source_signature(path), 'info': info})
 
-    def discover(self) -> list[Path]:
+    def _belongs_to_workspace(self, path: Path, owner: str | None) -> bool:
+        if owner:
+            return owner == self.workspace
+        # Legacy CLI checkpoints have no owner. The default per-project directory
+        # and project-local paths identify them, unlike siblings in the shared home.
+        path = path.resolve()
+        local = cwd_session_path(self.cwd).parent.resolve()
+        if path.is_relative_to(local.parent):
+            return path.is_relative_to(local)
+        return path.is_relative_to(self.cwd.resolve())
+
+    def require_cli_session(self, kind: str, owner: str | None) -> None:
+        if kind == 'desktop':
+            raise ValueError("请在桌面恢复此会话，或用 /resume --copy 路径 复制对话到命令行。")
+        if kind != 'cli':
+            raise ValueError(f"不是有效的续想会话快照，请换用其他路径：{self.path}")
+        if not self._belongs_to_workspace(self.path, owner):
+            raise ValueError(
+                f"会话来源为 {owner or self.path}，当前工作区为 {self.cwd}。"
+                "请在原工作区恢复，或用 /resume --copy 路径 在当前项目创建副本。"
+            )
+
+    def discover(self, *, cli_only: bool = False) -> list[Path]:
         """Return known session snapshots, newest first."""
         candidates: dict[str, Path] = {}
         if self.path.exists():
             candidates[str(self.path.resolve())] = self.path
 
         roots = [self.path.parent, self.path.parent / "sessions", self.cwd / ".thinkflow" / "sessions"]
-        if self.path.name == "session.json" and self.path.parent.parent.name == "sessions":
+        default = cwd_session_path(self.cwd).parent
+        if self.path.parent.parent == default.parent:
+            # Look up this project and its possible forks, not every sibling's history.
+            roots.append(default)
+            roots.extend(default.parent.glob("resumed-*"))
+        elif self.path.name == "session.json" and self.path.parent.parent.name == "sessions":
             roots.append(self.path.parent.parent)
-        for root in roots:
+        for root in dict.fromkeys(roots):
             if not root.exists() or not root.is_dir():
                 continue
             for item in root.glob("*.json"):
@@ -253,7 +307,12 @@ class SessionStore:
             for item in root.glob("history/*.json"):
                 candidates[str(item.resolve())] = item
 
-        metadata = {item: self.inspect(item) for item in candidates.values()}
+        metadata = {}
+        for item in candidates.values():
+            info = self.inspect(item)
+            if (info.get('kind') and (not cli_only or info['kind'] == 'cli')
+                    and self._belongs_to_workspace(item, info.get('workspace'))):
+                metadata[item] = info
         # A history copy is written after its live checkpoint. Resuming the
         # copy would send the next turn's autosaves into the archive.
         preferred = sorted(
@@ -282,8 +341,10 @@ class SessionStore:
             if index_path.exists():
                 with index_path.open(encoding='utf-8') as stream:
                     index = json.load(stream)
-            if index is None or index.get('version') != 2 or index['source'] != source:
+            if index is None or index.get('version') != 4 or index['source'] != source:
                 snapshot, _ = cls._read_snapshot(path)
+                if not cls._snapshot_kind(snapshot):
+                    raise ValueError(f"不是有效的续想会话快照：{path}")
                 cls._write_index(path, snapshot, snapshot.get('_history_digest') or cls._snapshot_digest(snapshot))
                 with index_path.open(encoding='utf-8') as stream:
                     index = json.load(stream)
@@ -295,8 +356,15 @@ class SessionStore:
             "mtime": mtime,
             "timestamp": datetime.fromtimestamp(mtime).strftime("%Y-%m-%d %H:%M:%S") if mtime else "",
         }
-    def load(self, *, settle_intents: bool = True) -> dict:
+
+    def load(self, *, settle_intents: bool = True, require_workspace: bool = False,
+             copy_conversation: bool = False) -> dict:
         snapshot, _ = self._read_snapshot(self.path)
+        if copy_conversation and not self._snapshot_kind(snapshot):
+            raise ValueError(f"不是有效的续想会话快照：{self.path}")
+        if require_workspace:
+            self.require_cli_session(self._snapshot_kind(snapshot), snapshot.get('_thinkflow_workspace'))
+        snapshot.pop('_thinkflow_workspace', None)
         outputs = snapshot.get("outputs")
         if outputs and outputs.get("root"):
             outputs["root"] = str((self.path.parent / outputs["root"]).resolve())
@@ -320,6 +388,20 @@ class SessionStore:
 
     def save(self, snapshot: dict, *, history: bool = True, incremental: bool = False):
         snapshot = dict(snapshot)
+        if 'desktop' not in snapshot:
+            # Recheck the actual file on first use or external replacement, before
+            # creating outputs or writing a delta. A cached list entry is not proof.
+            if self.path.exists():
+                source = (str(self.path), self._source_signature(self.path))
+                if source != self._saved_source:
+                    current, checkpoint = self._read_snapshot(self.path)
+                    self.require_cli_session(self._snapshot_kind(current), current.get('_thinkflow_workspace'))
+                    self._saved_snapshot, self._checkpoint_id, self._saved_source = current, checkpoint, source
+                elif 'desktop' in self._saved_snapshot:
+                    self.require_cli_session('desktop', None)
+            snapshot['_thinkflow_workspace'] = self.workspace
+            if self.cli_pending:
+                snapshot['cli_pending'] = list(self.cli_pending)
         if "outputs" in snapshot:
             outputs = OutputStore(root=self.output_dir)
             outputs.load(snapshot["outputs"])
@@ -357,14 +439,11 @@ class SessionStore:
         normalized.pop("_history_digest", None)
         normalized.pop("_history_saved_at", None)
         normalized.pop('_thinkflow_checkpoint', None)
+        normalized.pop('cli_pending', None)
         payload = json.dumps(normalized, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
         import hashlib
 
         return hashlib.sha1(payload.encode("utf-8")).hexdigest()
-
-    @classmethod
-    def _snapshot_file_digest(cls, path: Path) -> str:
-        return cls.inspect(path).get('digest', '')
 
     @staticmethod
     def _write_json_atomic(path: Path, snapshot: dict):
@@ -388,10 +467,18 @@ class SessionStore:
         digest = digest or self._snapshot_digest(snapshot)
         history_dir = self.path.parent / "history"
         history_dir.mkdir(parents=True, exist_ok=True)
+        archives = []
+        kind = self._snapshot_kind(snapshot)
         for item in history_dir.glob("*.json"):
-            if self._snapshot_file_digest(item) == digest:
+            info = self.inspect(item)
+            if (not info.get('archive') or info.get('kind') != kind
+                    or not self._belongs_to_workspace(item, info.get('workspace'))):
+                continue
+            if info.get('digest') == digest:
                 return
+            archives.append(item)
         archived = dict(snapshot)
+        archived.pop('cli_pending', None)
         if "outputs" in snapshot:
             archived["outputs"] = dict(snapshot["outputs"])
             archived["outputs"]["root"] = Path(os.path.relpath(self.output_dir, history_dir)).as_posix()
@@ -403,7 +490,7 @@ class SessionStore:
         self._write_index(path, archived, digest)
 
         items = sorted(
-            list(history_dir.glob("*.json")),
+            [*archives, path],
             key=lambda item: item.stat().st_mtime if item.exists() else 0,
             reverse=True,
         )

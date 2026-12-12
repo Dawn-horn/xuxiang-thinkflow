@@ -102,7 +102,6 @@ async def run_tui(
     completer=None,
 ) -> None:
     state = TuiState()
-    controller = InteractiveController(agent, store, autosave, state.invalidate)
 
     output = TextArea(
         text="",
@@ -122,6 +121,7 @@ async def run_tui(
         theme=renderer.THEME,
         width=120,
     )
+    controller = InteractiveController(agent, store, autosave, state.invalidate)
 
     input_field = TextArea(
         height=Dimension(min=1, max=5),
@@ -138,8 +138,11 @@ async def run_tui(
         if text.strip():
             if text.lstrip().startswith("/"):
                 command, arg = slash_parts(text)
-                if not controller.handle_command(command, arg) and not handle_slash(text, agent, store):
-                    app.exit()
+                if not controller.handle_command(command, arg):
+                    if not handle_slash(text, agent, store):
+                        app.exit()
+                    elif command == "/resume":
+                        controller.restore_queue()
             else:
                 controller.submit(text)
         return False
@@ -190,9 +193,9 @@ async def run_tui(
         renderer.render_banner(agent.config.provider.model)
         await app.run_async()
     finally:
+        renderer.console = old_console
         await controller.close()
         if state.output_flush_handle is not None:
             state.output_flush_handle.cancel()
             state.output_flush_handle = None
         state.flush_output()
-        renderer.console = old_console

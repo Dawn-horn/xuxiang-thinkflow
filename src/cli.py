@@ -21,6 +21,8 @@ from rich.text import Text
 
 from .agent_loop import AgentLoop, AgentConfig
 from .compaction import CompactionConfig
+from .context import ContextManager
+from .conversation import ConversationContext
 from .interfaces import InterfaceConfig
 from .memory_inject import MemoryConfig
 from .interactive_controller import InteractiveController, add_input_bindings, slash_parts
@@ -71,7 +73,7 @@ SLASH_COMMAND_SPECS = (
     SlashCommandSpec("/quit", "退出", "system"),
     SlashCommandSpec("/q", "退出", "system"),
     SlashCommandSpec("/new", "开始新会话并清空当前上下文", "session"),
-    SlashCommandSpec("/resume", "选择或恢复会话：/resume [编号|路径]", "session", selectable=True),
+    SlashCommandSpec("/resume", "恢复当前项目会话：/resume [编号|路径]，复制会话：/resume --copy 路径", "session", selectable=True),
     SlashCommandSpec("/clear", "清空对话历史", "session"),
     SlashCommandSpec("/usage", "显示本次会话 token 用量", "status"),
     SlashCommandSpec("/savings", "显示 ThinkFlow 估算节省量", "status"),
@@ -249,40 +251,96 @@ def build_resume_selection_items(store: SessionStore, sessions: list[Path]) -> l
             )
             continue
         start = _clip_text(_strip_terminal_controls(meta.get("start", "")), 58) or "[empty]"
+        pending = f"待发 {meta['cli_pending_count']} · " if meta.get('cli_pending_count') else ""
         items.append(
             SelectionItem(
                 value=session_path,
                 label=f"{idx}. {meta.get('timestamp', '')}  {start}",
-                meta=f"msgs={meta.get('messages', 0)} turns={meta.get('turn_count', 0)}",
+                meta=f"{pending}msgs={meta.get('messages', 0)} turns={meta.get('turn_count', 0)}",
                 detail="",
             )
         )
     return items
 
 
-def select_session(agent: AgentLoop, selected: Path, store: SessionStore = None, *, replay: bool = True):
+def _copy_conversation(snapshot: dict) -> dict:
+    """Keep visible dialogue and numeric cursors, never source execution state."""
+    previous = ContextManager.from_dict(snapshot.get('context', {}))
+    conversation = ConversationContext.from_dict(snapshot.get('conversation', {}))
+    positions = conversation.request_positions
+    conversation.request_positions = {}
+    conversation.active_refs = []
+    conversation.requests = [{'ref': item['ref'], 'text': item['text']} for item in conversation.requests]
+    messages = []
+    for index, message in enumerate(snapshot['messages']):
+        if not isinstance(message, dict) or not isinstance(message.get('role'), str):
+            raise ValueError("会话消息格式无效。")
+        role = message['role']
+        if role not in ('user', 'assistant'):
+            continue
+        if role == 'user' and index in positions:
+            ref = positions[index]
+            conversation.request_positions[len(messages)] = ref
+            text = conversation.original_text(ref)
+        elif role == 'user' and conversation.requests:
+            # Harness feedback is also stored as user messages.
+            continue
+        else:
+            content = message.get('content')
+            if isinstance(content, list):
+                content = [block for block in content if isinstance(block, dict) and block.get('type') == 'text']
+            text = transcript_text(content)
+            if not text:
+                continue
+        messages.append({'role': role, 'content': text})
+    return {'version': 1, 'messages': messages, 'conversation': conversation.to_dict(),
+            'context': {'next_stamp': previous.next_stamp, 'next_receipt_ref': previous.next_receipt_ref},
+            'memory_access': snapshot.get('memory_access', {'use': True, 'contribute': True})}
+
+
+def select_session(agent: AgentLoop, selected: Path, store: SessionStore = None, *,
+                   replay: bool = True, copy: bool = False) -> bool:
     selected_store = SessionStore(str(selected), cwd=agent.executor.cwd)
     if not selected_store.exists():
         renderer.render_error("session 不存在")
-        return
-    archive = selected_store.path.parent.name == 'history'
-    snapshot = selected_store.load(settle_intents=not archive)
+        return False
     bound = store is not None and getattr(agent, "session_store", None) is store
-    if archive and store is not None:
-        selected_store, snapshot = store.fork_archive(snapshot)
+    archive = selected_store.path.parent.name == 'history'
+    try:
+        snapshot = selected_store.load(settle_intents=bound and not (archive or copy),
+                                       require_workspace=not copy, copy_conversation=copy)
+        if copy:
+            snapshot = _copy_conversation(snapshot)
+    except (OSError, ValueError) as error:
+        renderer.render_error(f"未恢复会话：{error}")
+        return False
+    pending = snapshot.pop('cli_pending', [])
+    if not isinstance(pending, list) or not all(isinstance(item, str) and item.strip() for item in pending):
+        renderer.render_error("未恢复会话：待发队列格式无效。")
+        return False
+    if (archive or copy) and store is not None:
+        target = SessionStore(cwd=agent.executor.cwd) if copy else store
+        selected_store, snapshot = target.fork_archive(snapshot)
         if bound:
             selected_store.save(snapshot, history=False)
     if bound and selected_store.path != store.path:
         agent.outputs.clear()
         agent.bind_output_store(selected_store.output_dir)
     agent.load_snapshot(snapshot)
+    agent.stopped_reason = agent.last_error = ""
     if store is not None:
         store.path = selected_store.path
+        store.cli_pending = pending
     if replay:
-        renderer.render_info("会话已恢复")
+        if copy:
+            renderer.render_info(f"已从 {selected} 复制对话到当前工作区 {agent.executor.cwd}，不含工具回执、待发队列和执行计划。"
+                                 + ("" if bound else "尚未保存，使用 /save 保存副本。"))
+        else:
+            renderer.render_info(f"会话已恢复 · 工作区 {agent.executor.cwd}")
         render_session_transcript(agent.messages)
     else:
         renderer.console.print(Text(f"已恢复会话: {selected_store.path}", style="info"))
+    return True
 
 
 def switch_model(agent: AgentLoop, selection):
@@ -450,6 +508,8 @@ def handle_slash_command(cmd: str, agent: AgentLoop, store: SessionStore = None)
 
     elif command in ("/new", "/clear"):
         agent.reset_session()
+        if store:
+            store.cli_pending = []
         if store and command == "/new":
             store.save(agent.to_snapshot())
             renderer.render_info(f"已开始新会话: {store.path}")
@@ -460,7 +520,13 @@ def handle_slash_command(cmd: str, agent: AgentLoop, store: SessionStore = None)
         if not store:
             renderer.render_error("未配置 session store")
         else:
-            sessions = store.discover()
+            copy = arg == "--copy" or arg.startswith("--copy ")
+            if copy:
+                arg = arg[len("--copy"):].strip()
+                if not arg:
+                    renderer.render_error("用法：/resume --copy 会话路径")
+                    return True
+            sessions = store.discover(cli_only=True) if not arg or arg.isdigit() else []
             selected = None
             if arg:
                 if arg.isdigit():
@@ -480,7 +546,7 @@ def handle_slash_command(cmd: str, agent: AgentLoop, store: SessionStore = None)
                 renderer.render_error(f"没有找到 session：{store.path.parent}")
 
             if selected is not None:
-                select_session(agent, selected, store)
+                select_session(agent, selected, store, copy=copy)
 
     elif command == "/usage":
         renderer.console.print(agent.usage.summary())
@@ -611,8 +677,12 @@ def handle_slash_command(cmd: str, agent: AgentLoop, store: SessionStore = None)
         if not store:
             renderer.render_error("未配置 session store")
         else:
-            store.save(agent.to_snapshot())
-            renderer.render_info(f"会话已保存: {store.path}")
+            try:
+                store.save(agent.to_snapshot())
+            except (OSError, ValueError) as error:
+                renderer.render_error(f"未保存会话：{error}")
+            else:
+                renderer.render_info(f"会话已保存: {store.path}")
 
     elif command == "/stamps":
         renderer.render_info(f"当前起始戳记: {agent.context.start_stamp}")
@@ -681,7 +751,7 @@ def build_slash_completer(agent: AgentLoop | None = None, store: SessionStore | 
                         if option.startswith(arg_prefix.lower()):
                             yield Completion(option, start_position=-len(arg_prefix))
                 elif command.lower() == "/resume" and store is not None:
-                    sessions = store.discover()
+                    sessions = store.discover(cli_only=True)
                     for idx, item in enumerate(build_resume_selection_items(store, sessions), start=1):
                         text_idx = str(idx)
                         if text_idx.startswith(arg_prefix):
@@ -721,6 +791,7 @@ def selector_open_style(selected: bool) -> str:
 
 def render_session_choices(store: SessionStore, sessions: list[Path]):
     renderer.console.print("\n[bold]Sessions[/bold]")
+    renderer.render_info(f"工作区 {store.cwd}")
     for idx, session_path in enumerate(sessions, start=1):
         meta = store.inspect(session_path)
         if "error" in meta:
@@ -728,10 +799,11 @@ def render_session_choices(store: SessionStore, sessions: list[Path]):
                                    Text(_strip_terminal_controls(meta['error'])))
             continue
         start = _clip_text(_strip_terminal_controls(meta.get("start", "")), 90) or "[empty]"
+        pending = f" · 待发 {meta['cli_pending_count']}" if meta.get('cli_pending_count') else ""
         renderer.console.print(
             f"  [cyan]{idx:2d}[/cyan] [tag]{meta.get('timestamp', '')}[/tag] "
             f"msgs={meta.get('messages', 0)} turns={meta.get('turn_count', 0)} "
-            f"records={meta.get('records', 0)}"
+            f"records={meta.get('records', 0)}{pending}"
         )
         renderer.console.print(Text(f"      {start}", style="dim"))
     renderer.console.print("[dim]使用 /resume 编号 恢复。[/dim]\n")
@@ -1350,13 +1422,13 @@ async def interactive_loop_v2(agent: AgentLoop, store: SessionStore = None, auto
         if not store:
             renderer.render_error("未配置 session store")
             return True
-        sessions = store.discover()
+        sessions = store.discover(cli_only=True)
         if not sessions:
             renderer.render_error(f"没有找到 session：{store.path.parent}")
             return True
         items = build_resume_selection_items(store, sessions)
         selected = await choose_inline(
-            "恢复会话",
+            f"恢复会话 · {store.cwd.name}",
             "选择历史会话，Enter 恢复，Esc 取消。",
             items,
             default_value=items[0].value,
@@ -1419,6 +1491,8 @@ async def interactive_loop_v2(agent: AgentLoop, store: SessionStore = None, auto
                         continue
                     if not await handle_interactive_slash(user_input.strip()):
                         break
+                    if command == "/resume":
+                        controller.restore_queue()
                 else:
                     controller.submit(user_input)
         except (EOFError, KeyboardInterrupt):
@@ -1549,7 +1623,7 @@ def main():
     parser.add_argument("--allow-sensitive-paths", action="store_true",
                         help="允许 read 读取 .env/密钥类文件")
     parser.add_argument("--session", default=None,
-                        help="会话快照路径，默认 .thinkflow/session.json")
+                        help="会话快照路径，默认保存在应用数据目录的 sessions 下，按工作区区分")
     parser.add_argument("--resume", action="store_true",
                         help="从 session 快照恢复")
     parser.add_argument("--no-autosave", action="store_true",
@@ -1780,6 +1854,14 @@ def main():
 
     autosave = not args.no_autosave
     try:
+        if store.exists() and not (args.resume or args.print_system_prompt):
+            info = store.inspect(store.path)
+            store.require_cli_session(info.get("kind"), info.get("workspace"))
+            if info.get("cli_pending_count"):
+                # A fresh start must not overwrite the previous live queue.
+                store, _ = store.fork_archive({})
+                renderer.render_info(f"原会话有 {info['cli_pending_count']} 条待发消息，可用 /resume 恢复。"
+                                     f"新会话的保存路径为 {store.path}。")
         agent = create_agent(config, system_prompt, cwd=cwd,
                              session_store=store if autosave and not args.print_system_prompt else None)
     except ValueError as error:
@@ -1795,7 +1877,9 @@ def main():
 
     if args.resume:
         if store.exists():
-            select_session(agent, store.path, store, replay=False)
+            if not select_session(agent, store.path, store, replay=False):
+                asyncio.run(agent.close())
+                raise SystemExit(1)
         else:
             renderer.render_info(f"未找到会话快照，将从新会话开始: {store.path}")
 

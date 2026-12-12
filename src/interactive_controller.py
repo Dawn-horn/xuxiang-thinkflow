@@ -42,6 +42,26 @@ class InteractiveController:
         self._runner: asyncio.Task | None = None
         self._active: asyncio.Task | None = None
         self._started_at = 0.0
+        self._queue_save_failed = False
+        self.restore_queue()
+
+    def restore_queue(self) -> None:
+        if isinstance(self.store, SessionStore) and self.store.cli_pending:
+            self.pending = deque(PendingMessage(text) for text in self.store.cli_pending)
+            self.paused = True
+            renderer.render_info(f"已恢复 {len(self.pending)} 条待发消息，队列已暂停。用 /queue 查看，/queue resume 继续。")
+
+    def _sync_queue(self, *, save: bool = False) -> None:
+        if not isinstance(self.store, SessionStore):
+            return
+        self.store.cli_pending = [item.text for item in self.pending]
+        if save and self.autosave:
+            try:
+                self.store.save(self.agent.to_snapshot(), history=False, incremental=True)
+                self._queue_save_failed = False
+            except (OSError, ValueError) as error:
+                self._queue_save_failed = True
+                renderer.render_error(f"待发队列保存失败：{error}")
 
     @property
     def running(self) -> bool:
@@ -94,6 +114,7 @@ class InteractiveController:
         else:
             self.pending.append(PendingMessage(text, steer))
         if self.running or self.paused:
+            self._sync_queue(save=True)
             if self.paused:
                 status = "队列已暂停，/queue resume 继续"
             elif steer:
@@ -101,6 +122,8 @@ class InteractiveController:
             else:
                 status = "已加入待发队列"
             renderer.render_info(f"{status}（{len(self.pending)} 条）")
+            if not self.autosave or self.store is None:
+                renderer.render_info(f"当前队列有 {len(self.pending)} 条，未启用自动保存。退出将丢弃未保存的修改。")
         self._start()
         self.invalidate()
 
@@ -128,6 +151,7 @@ class InteractiveController:
                 messages.append({"prompt": item.text, "user_request": item.text})
         if messages:
             self.pending = deque(item for item in self.pending if not item.steer)
+            self._sync_queue()
             self.invalidate()
         return messages
 
@@ -135,6 +159,7 @@ class InteractiveController:
         try:
             while self.pending and not (self.paused or self._closing):
                 text = self.pending.popleft().text
+                self._sync_queue()
                 self._started_at = time.monotonic()
                 renderer.render_user_message(text)
                 self._active = asyncio.create_task(self._run(text))
@@ -159,7 +184,9 @@ class InteractiveController:
                     if self.autosave and self.store is not None:
                         try:
                             self.store.save(self.agent.to_snapshot())
-                        except OSError as exc:
+                            self._queue_save_failed = False
+                        except (OSError, ValueError) as exc:
+                            self._queue_save_failed = True
                             self.paused = True
                             renderer.render_error(f"会话保存失败：{exc}")
         finally:
@@ -184,6 +211,12 @@ class InteractiveController:
         if runner is not None:
             self.cancel()
             await runner
+        if (self.pending and isinstance(self.store, SessionStore)
+                and self.store.cli_pending != [item.text for item in self.pending]):
+            # Exit may precede the runner's first chance to consume a submitted line.
+            self._sync_queue(save=True)
+        if self.pending and (not self.autosave or self.store is None or self._queue_save_failed):
+            renderer.render_info(f"退出时未自动保存 {len(self.pending)} 条待发消息。")
 
     def handle_command(self, command: str, arg: str) -> bool:
         if command in ("/btw", "/steer"):
@@ -247,6 +280,7 @@ class InteractiveController:
                 if not self.pending and not self.running:
                     self.paused = False
                 renderer.render_info("已移除待发消息")
+            self._sync_queue(save=True)
         else:
             renderer.render_error("用法：/queue [resume|edit 编号 新文本|remove 编号]")
         self.invalidate()
