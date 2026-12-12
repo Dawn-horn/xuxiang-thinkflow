@@ -50,6 +50,8 @@ bench/agent_comparison_20260704/reports_*/metrics.json
 # Local profiles, workspaces and generated test data
 .thinkflow-home/
 .thinkflow-*/
+/local/
+/desktop/debug/
 *.lnk
 *.pem
 *.key

@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
 const { pathToFileURL } = require('node:url');
-const { preparePythonRuntime } = require('./desktop/python-runtime.cjs');
+const { preparePythonRuntime } = require('./python-runtime.cjs');
 
 function run(command, args, cwd) {
   const result = spawnSync(command, args, { cwd, stdio: 'inherit', windowsHide: true });
@@ -13,7 +13,7 @@ function run(command, args, cwd) {
 
 async function main() {
   if (process.platform !== 'win32') throw new Error('Windows distribution must be built on Windows.');
-  const root = path.resolve(__dirname, '..');
+  const root = path.resolve(__dirname, '../..');
   const version = JSON.parse(fs.readFileSync(path.join(root, 'desktop', 'package.json'), 'utf8')).version;
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const output = path.join(root, 'artifacts', `desktop-${stamp}`);
@@ -31,7 +31,7 @@ async function main() {
     '--paths', root, '--add-data', `${path.join(root, 'src', 'skills')};src/skills`,
     '--add-binary', `${openConsole};winpty`,
     '--exclude-module', 'PIL', '--exclude-module', 'numpy',
-    path.join(root, 'scripts', 'desktop_entry.py'),
+    path.join(__dirname, 'desktop_entry.py'),
   ], root);
   await preparePythonRuntime(root, path.join(work, 'runtime', 'thinkflow-service', 'python'), python);
   const { packager } = await import(pathToFileURL(path.join(root, 'desktop', 'node_modules', '@electron', 'packager', 'dist', 'index.js')).href);
@@ -45,13 +45,13 @@ async function main() {
     dir: path.join(root, 'desktop'), out: output, name: 'ThinkFlow',
     platform: 'win32', arch: 'x64', asar: true, prune: true,
     electronVersion, ...(cachedZip ? { electronZipDir: cachedZip } : {}),
-    ignore: [/^\/tests($|\/)/, /^\/test-results($|\/)/, /^\/temp($|\/)/, /^\/artifacts($|\/)/, /^\/installer\.iss$/],
+    ignore: [/^\/(tests|debug|test-results|temp|artifacts)($|\/)/, /^\/installer\.iss$/],
     appVersion: version, appCopyright: 'ThinkFlow Contributors',
     win32metadata: { CompanyName: 'ThinkFlow Contributors', FileDescription: '续想 ThinkFlow', ProductName: '续想 ThinkFlow' },
   });
   fs.renameSync(path.join(work, 'runtime', 'thinkflow-service'), path.join(appDir, 'resources', 'backend'));
   fs.copyFileSync(path.join(root, 'LICENSE'), path.join(appDir, 'ThinkFlow-LICENSE.txt'));
-  run(python, ['-B', path.join(root, 'scripts', 'desktop', 'third_party_notices.py'), appDir], root);
+  run(python, ['-B', path.join(__dirname, 'third_party_notices.py'), appDir], root);
   fs.writeFileSync(path.join(appDir, '使用说明.txt'),
     `续想 ThinkFlow ${version}\r\n\r\n双击 ThinkFlow.exe。首次使用选择工作区，在设置中填写兼容端点与模型。\r\nEnter 发送，Shift+Enter 换行，Ctrl+K 搜索会话与操作。运行中发送的消息进入队列，停止/失败/重启后须手动继续队列。\r\n此文件夹包含 Python 与 Electron 运行时；请整体保存，勿只移动 exe。\r\n会话与加密凭据保存在当前用户的应用数据目录。无需 Python、Node.js 或管理员权限。\r\n应用未做商业代码签名。模型调用使用您配置的端点。\r\n`, 'utf8');
   const baseName = `ThinkFlow-${version}-Windows-x64`;

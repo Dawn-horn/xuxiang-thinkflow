@@ -36,7 +36,8 @@
     "test": "python tests/run_all.py",
     "test:sandbox": "python -B tests/run_all.py --sandbox",
     "desktop": "npm --prefix desktop start",
-    "desktop:build": "node desktop/build.cjs"
+    "desktop:build": "node desktop/build.cjs",
+    "desktop:installer": "node scripts/desktop/build-desktop.cjs"
   },
   "engines": {
     "node": ">=18"

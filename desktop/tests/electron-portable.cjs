@@ -1,4 +1,4 @@
-/* Real bundled Electron and Python, local fixture only. The supplied package stays untouched. */
+/* Exercise only a disposable copy of the portable build. Never display test windows. */
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const http = require('node:http');
@@ -52,12 +52,21 @@ async function launch(root) {
     THINKFLOW_PYTHON: path.join(fixture, 'nonexistent-host-python.exe'),
   };
   for (const key of ['ELECTRON_RUN_AS_NODE', 'NODE_OPTIONS', 'NODE_PATH', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'DEEPSEEK_API_KEY']) delete env[key];
+  const launcher = path.join(root, 'test-portable.cjs');
+  fs.writeFileSync(launcher, `
+    const { app, BrowserWindow, dialog } = require('electron');
+    BrowserWindow.prototype.show = function () {};
+    app.on('browser-window-created', (_, win) => win.webContents.setBackgroundThrottling(false));
+    dialog.showErrorBox = (title, message) => console.error(title, message);
+    require('./desktop/main.cjs');
+  `);
   application = await electron.launch({
     executablePath: path.join(root, '.runtime', 'electron', 'electron.exe'),
-    args: [`--user-data-dir=${profile}`, path.join(root, 'desktop')],
+    args: [`--user-data-dir=${profile}`, launcher],
     env,
   });
   const page = await application.firstWindow();
+  assert.equal(await application.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible()), false);
   await page.waitForFunction(() => document.getElementById('connection-label').textContent === '本地后端已连接');
   const actual = await application.evaluate(({ app }) => ({
     exe: app.getPath('exe'), appData: app.getPath('appData'), userData: app.getPath('userData'),

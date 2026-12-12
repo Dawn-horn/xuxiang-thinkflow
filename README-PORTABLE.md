@@ -138,10 +138,12 @@ thinkflow-portable.bat --cwd .\workspace --tui
 
 ```powershell
 npm --prefix desktop ci
-.\scripts\Build-Portable.ps1 -OutputDirectory ..\ThinkFlow-Portable
+.\scripts\portable\Build-Portable.ps1 -OutputDirectory ..\ThinkFlow-Portable
 ```
 
-构建命令需要一个新的输出目录。构建完成后，运行便携包无需在目标机安装 Python、Node.js 或 Git。`PORTABLE-RUNTIMES.txt` 记录包内运行时的版本和上游来源。
+构建命令需要一个新的输出目录。也可在源码根目录运行 `npm run desktop:build`，默认输出到 `release/ThinkFlow-Portable/`。保留 `release/` 用于新构建，将日常使用的整个便携目录放在单独的位置，例如源码仓库中已忽略的 `local/ThinkFlow/`。移动前完全关闭应用，移动后更新快捷方式的目标和工作目录。不要用新构建覆盖已有的 `.thinkflow-home/` 或 `workspace/`。
+
+构建完成后，运行便携包无需在目标机安装 Python、Node.js 或 Git。`PORTABLE-RUNTIMES.txt` 记录包内运行时的版本和上游来源。
 
 ## 验收
 

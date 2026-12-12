@@ -10,7 +10,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$source = Split-Path -Parent $PSScriptRoot
+$source = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $output = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputDirectory)
 if (Test-Path -LiteralPath $output) {
     throw "Choose a new output directory: $output"

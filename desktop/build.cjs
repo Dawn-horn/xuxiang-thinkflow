@@ -2,7 +2,7 @@ const { spawnSync } = require('node:child_process');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const script = path.join(root, 'scripts', 'Build-Portable.ps1');
+const script = path.join(root, 'scripts', 'portable', 'Build-Portable.ps1');
 const args = process.argv.slice(2);
 if (!args.some(arg => /^-OutputDirectory$/i.test(arg))) {
   args.push('-OutputDirectory', path.join(root, 'release', 'ThinkFlow-Portable'));
