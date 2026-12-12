@@ -14,7 +14,7 @@ import json
 import os
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from rich.text import Text
@@ -22,6 +22,7 @@ from rich.text import Text
 from .agent_loop import AgentLoop, AgentConfig
 from .compaction import CompactionConfig
 from .interfaces import InterfaceConfig
+from .memory_inject import MemoryConfig
 from .interactive_controller import InteractiveController, add_input_bindings, slash_parts
 from .model_registry import (
     choose_model,
@@ -75,7 +76,8 @@ SLASH_COMMAND_SPECS = (
     SlashCommandSpec("/usage", "显示本次会话 token 用量", "status"),
     SlashCommandSpec("/savings", "显示 ThinkFlow 估算节省量", "status"),
     SlashCommandSpec("/status", "显示当前配置和上下文状态", "status"),
-    SlashCommandSpec("/ctx", "显示当前上下文状态", "status"),
+    SlashCommandSpec("/ctx", "查看上下文，或用 /ctx memory:引用 [偏移] 回查来源", "status"),
+    SlashCommandSpec("/memory", "查找并管理当前工作区的记忆，/memory help 查看操作", "session"),
     SlashCommandSpec("/model", "选择模型：/model [provider/model|model]", "model", selectable=True),
     SlashCommandSpec("/models", "列出 provider 模型；/models refresh 重新拉取 active provider", "model"),
     SlashCommandSpec("/models refresh", "重新获取当前 provider 的模型列表", "model"),
@@ -360,6 +362,72 @@ def set_thinking(agent: AgentLoop, value: str | int):
     renderer.render_info(f"思考：{thinking_label(provider)}")
 
 
+def _memory_command(agent, arg, store=None):
+    from .memory_actions import user_action
+    action, _, args = arg.strip().partition(" ")
+    action = action or "list"
+    if agent._run_active and action not in ("list", "show", "help", "cache", "status", "preview"):
+        raise ValueError("请等待当前任务完成，再修改记忆。")
+    if action in ("use", "contribute"):
+        if args not in ("on", "off"):
+            raise ValueError(f"用法 /memory {action} on|off")
+        before = agent.memory.access()
+        agent.memory.set_access({**before, action: args == "on"})
+        if store:
+            try:
+                store.save(agent.to_snapshot(), history=False)
+            except Exception:
+                agent.memory.set_access(before)
+                raise
+        action = "status"
+    if action == "status":
+        renderer.console.print(json.dumps({"memory": asdict(agent.memory.config), "session": agent.memory.access()},
+                                           ensure_ascii=False, indent=2), markup=False)
+        return
+    if action in ("fact", "preference", "backup", "cache") or (action == "restore" and "@" not in args):
+        method = "memory_fact" if action in ("fact", "preference") else "memory_" + action
+        params = {"kind": action, "text": args} if method == "memory_fact" else {"filename": args}
+        renderer.console.print(json.dumps(user_action(agent, method, params), ensure_ascii=False), markup=False)
+        return
+    if action == "list":
+        items = agent.memory.catalog(args)
+        if not items:
+            renderer.console.print("未找到匹配的记忆。")
+        for item in items:
+            label = "只读文件" if item["kind"] == "file" else item["status"]
+            token = item["ref"] if item["kind"] == "file" else f"{item['ref']}@{item['revision']}"
+            renderer.console.print(f"{label}  {item['title']}\n  {token}", markup=False)
+        return
+    token, _, text = args.strip().partition(" ")
+    ref, _, revision = token.partition("@")
+    if action in ("preview", "share"):
+        params = dict(ref=ref, revision=revision)
+        preview = user_action(agent, "memory_share_preview", params)
+        if action == "preview":
+            renderer.console.print(preview["text"], markup=False)
+        else:
+            result = user_action(agent, "memory_share", dict(params, target_cwd=text.strip(), **preview))
+            renderer.console.print("已复制到目标工作区  " + result["ref"], markup=False)
+        return
+    if action == "show":
+        page = agent.memory.inspect(ref, int(text or 0))
+        renderer.console.print(page["text"], markup=False)
+        if page["next_offset"] is not None:
+            renderer.console.print(f"继续读取  /memory show {ref} {page['next_offset']}")
+        return
+    if action in ("pin", "unpin", "archive", "restore", "correct", "revert") and revision:
+        review = agent.memory.update(agent.memory_session_id, ref, revision, action, text.strip())
+        renderer.console.print(f"已更新  {ref}@{review.revision}", markup=False)
+        return
+    renderer.console.print(
+        "/memory list [关键词]  ·  /memory show 引用 [字符偏移]\n"
+        "/memory status  ·  /memory use|contribute on|off  ·  /memory cache\n"
+        "/memory fact|preference 正文  ·  /memory backup|restore 文件名.json\n"
+        "/memory preview 引用@版本  ·  /memory share 引用@版本 目标工作区绝对路径\n"
+        "/memory pin|unpin|archive|restore|revert 引用@版本\n"
+        "/memory correct 引用@版本 更正正文", markup=False)
+
+
 def handle_slash_command(cmd: str, agent: AgentLoop, store: SessionStore = None) -> bool:
     """处理 slash command。返回 True = 继续循环，False = 退出。"""
     parts = cmd.strip().split(maxsplit=1)
@@ -425,6 +493,19 @@ def handle_slash_command(cmd: str, agent: AgentLoop, store: SessionStore = None)
         renderer.console.print(f"  估算避免输入token {usage.estimated_avoided_prompt_tokens:,}")
         renderer.console.print("[dim]一工具一往返估算基线；输入token按平均请求估算。[/dim]\n")
 
+    elif command == "/memory":
+        try:
+            _memory_command(agent, arg, store)
+        except (ValueError, OSError) as exc:
+            renderer.render_error(str(exc))
+    elif command == "/ctx" and arg.startswith("memory:"):
+        ref, _, offset = arg.partition(" ")
+        try:
+            text = agent.memory.recall(ref, int(offset or 0))
+        except (ValueError, OSError) as exc:
+            renderer.render_error(str(exc))
+        else:
+            renderer.console.print(agent.executor.security.redact_text(agent.executor.redact_output(text)), markup=False)
     elif command in ("/status", "/ctx"):
         render_status(agent, store)
 
@@ -723,6 +804,8 @@ def render_status(agent: AgentLoop, store: SessionStore = None):
     )
     renderer.console.print(f"  缓存命中率 {hit_text}，纳入 {usage['cache_observed_turns']}/{usage['logical_turns']} 轮")
     renderer.console.print(f"  缓存明细占已知完整输入 {coverage_text}")
+    for ref in stats.get("memory_refs", []):
+        renderer.console.print(f"  记忆来源   {ref}")
     renderer.console.print(f"  security   bash={security.bash_policy} approval={security.approval_mode} roots={security.allowed_roots}")
     renderer.console.print()
 
@@ -876,6 +959,7 @@ def write_config_template(path: str):
         "max_delivery_fix_attempts": 3,
         "max_read_chars": 200000,
         "verbose": False,
+        "memory": asdict(MemoryConfig()),
         "compaction": {
             "enabled": True,
             "max_messages": 80,
@@ -1643,7 +1727,11 @@ def main():
         config["context"] = context_config
 
     config = merge_settings(config, invocation_overrides)
-    validate_runtime_settings(config)
+    try:
+        validate_runtime_settings(config)
+    except ValueError as error:
+        renderer.render_error(f'配置错误: {error}')
+        raise SystemExit(1) from None
     config = resolve_auto_model(config)
 
     # CWD：命令行 > 配置 > 当前目录
