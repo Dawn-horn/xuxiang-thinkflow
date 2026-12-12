@@ -45,7 +45,8 @@ def recall_text(
     if query is not None and (not isinstance(query, str) or not query):
         raise ValueError("query must be a non-empty literal string")
 
-    title = {"request": "user request", "execution input": "frozen execution input", "output": "tool output"}[kind]
+    title = {"request": "user request", "execution input": "frozen execution input",
+             "output": "tool output", "memory": "memory"}[kind]
     if query is None:
         end = min(total, offset + limit)
         _skip(source, offset)
