@@ -24,6 +24,7 @@ from .runtime_context import portable_root, workspace_identity
 from .provider import normalize_max_tokens, thinking_kind, thinking_setting, thinking_label, validate_thinking_budget
 from .model_registry import merge_active_provider
 from .memory_inject import MemoryConfig
+from .goals import SessionAssistant
 from .configuration import RUNTIME_CONFIG_FIELDS, validate_runtime_settings
 from .desktop_terminal import DesktopTerminals
 from .desktop_catalog import runtime_catalog, read_catalog_skill
@@ -43,6 +44,7 @@ DEFAULT_CONFIG = {
     "security_profile": "balanced",
     "thinking_budget": 0, "thinking_mode": "disabled", "reasoning_effort": "high", "stream_options_include_usage": True,
     "memory": asdict(MemoryConfig()),
+    "goals_enabled": False, "roles_enabled": False,
     "providers": {},
     "active_provider": "",
 }
@@ -92,6 +94,9 @@ class DesktopService:
         self._active_command = None
         self._closing = False
         self._workspace_mutating = False
+        self.assistant = SessionAssistant()
+        self._goal_evidence = None
+        self._goal_confirmed = False
 
     def _clean(self, value):
         # Exact configured secrets never enter events, persisted snapshots or exports.
@@ -171,6 +176,7 @@ class DesktopService:
             "last_error": self.last_error,
             "input_commands": self.input_commands, "queue_paused": self.queue_paused,
             "queue_pause_reason": self.queue_pause_reason,
+            "assistant": self.assistant.snapshot(),
             "stream_id": self.stream_id, "seq": self.seq,
         }
         self.store.save(self._clean(snapshot), history=history, incremental=incremental)
@@ -228,6 +234,14 @@ class DesktopService:
                 self.active_intents[intent_key] = event
                 self._save(incremental=True)
             else:
+                if self._goal_evidence is not None and event.get("status") == "success":
+                    if event["tool"] == "update_plan":
+                        self._goal_confirmed = any(
+                            step["id"] == self._active_command and step["status"] == "completed"
+                            and step["evidence"] and set(step["evidence"]) <= self._goal_evidence
+                            for step in self.agent.task_plan["steps"])
+                    else:
+                        self._goal_evidence.add(event["id"])
                 # Snapshot must precede the completed journal marker: after a crash
                 # an extra unresolved intent is safer than losing a committed receipt.
                 self._save(incremental=True)
@@ -337,6 +351,7 @@ class DesktopService:
                 "max_bash_output_chars": policy.max_bash_output_chars,
             },
             "session_id": self.session_id, "sessions": self.sessions(),
+            "assistant": self.assistant.view(self.config, self.input_commands, time.time()),
             "stream_id": self.stream_id, "seq": self.seq,
             "input_queue": [self._input_receipt(item) for item in self.input_commands
                             if item["status"] in INPUT_PENDING | {"running"}],
@@ -421,6 +436,7 @@ class DesktopService:
             if self.agent:
                 old_agent = self.agent
                 await self._replace_agent(old_agent.to_snapshot(), output_dir=self.store.output_dir)
+                self.agent.role_prompt = self.assistant.role_prompt(self.config)
                 self.agent.last_input_tokens_estimate = old_agent.last_input_tokens_estimate
                 self.agent.last_input_token_breakdown = old_agent.last_input_token_breakdown
                 self._attach_change_store()
@@ -439,6 +455,8 @@ class DesktopService:
                                   session_id=session_id)
         self.session_id = session_id
         self.store = store
+        self.assistant = SessionAssistant()
+        self.agent.role_prompt = ""
         self.transcript = copy.deepcopy(transcript or [])
         self._assign_message_ids()
         self.input_commands = []
@@ -521,10 +539,13 @@ class DesktopService:
             raise ValueError("会话显示记录损坏；原文件仍保留在本机。")
         recovery = self._unresolved_intents(session_id, snapshot=data)
         inputs = self._load_inputs(meta)
+        assistant = SessionAssistant.load(meta.get("assistant", {}), inputs)
         await self._replace_agent(data, close_previous=close_previous, output_dir=store.output_dir,
                                   session_id=session_id)
         self.store = store
         self.session_id = session_id
+        self.assistant = assistant
+        self.agent.role_prompt = self.assistant.role_prompt(self.config)
         self.title = meta.get("title", "恢复的会话")
         self.title_custom = meta.get("title_custom") is True
         self.pinned = meta.get("pinned") is True
@@ -540,6 +561,7 @@ class DesktopService:
         for item in self.input_commands:
             if item["status"] == "running":
                 self._transition_input(item, "interrupted", error="执行结果不确定；不会自动重放，请核对历史与文件。")
+                self.assistant.settle(item)
                 changed = True
             if item['status'] in INPUT_PENDING and item.get('delivery') == 'steer':
                 item.pop('delivery')
@@ -567,7 +589,8 @@ class DesktopService:
         previous_cwd, previous_warning = self.cwd, self.navigation_warning
         runtime_fields = ("agent", "store", "session_id", "title", "title_custom", "pinned", "archived",
                           "transcript", "status", "last_error", "recovery", "active_intents", "_reply_index",
-                          "input_commands", "_durable_inputs", "queue_paused", "queue_pause_reason", "_active_command")
+                          "input_commands", "_durable_inputs", "queue_paused", "queue_pause_reason", "_active_command",
+                          "assistant")
         previous_runtime = {name: getattr(self, name) for name in runtime_fields}
 
         async def restore_runtime():
@@ -679,7 +702,8 @@ class DesktopService:
         return copy.deepcopy(items)
 
     def _input_receipt(self, item):
-        fields = ("id", "prompt", "status", "created_at", "updated_at", "content_hash", "attachments", "error", "delivery")
+        fields = ("id", "prompt", "status", "created_at", "updated_at", "content_hash", "attachments", "error",
+                  "delivery", "goal_id")
         return self._clean({field: copy.deepcopy(item[field]) for field in fields if field in item})
 
     @staticmethod
@@ -714,14 +738,16 @@ class DesktopService:
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 200000:
             raise ValueError("输入须为 1–200000 字符的文本。")
 
-    def _persist_inputs(self, previous):
+    def _persist_inputs(self, previous, *, previous_assistant=None):
         try:
             self._save()
         except Exception:
             self.input_commands, self.queue_paused, self.queue_pause_reason = previous
+            if previous_assistant is not None:
+                self.assistant = previous_assistant
             raise
 
-    async def submit_input(self, params):
+    async def submit_input(self, params, *, scheduled=None):
         async with self._input_lock:
             if set(params) - {"command_id", "prompt", "session_id", "attachments", "delivery"}:
                 raise ValueError("不支持的输入参数。")
@@ -765,6 +791,13 @@ class DesktopService:
                     "status": "queued", "created_at": now, "updated_at": now,
                     "lifecycle": [{"status": "received", "time": now}, {"status": "queued", "time": now}]}
             previous = (copy.deepcopy(self.input_commands), self.queue_paused, self.queue_pause_reason)
+            previous_assistant = self.assistant
+            if scheduled is not None:
+                source, candidate, identifier = scheduled
+                if source is not self.assistant or not self._goal_ready():
+                    raise ValueError("排期或会话状态已变化，请刷新后再操作。")
+                item["goal_id"] = identifier
+                self.assistant = candidate
             if answering:
                 position = next((i for i, queued in enumerate(self.input_commands)
                                  if queued["status"] in INPUT_PENDING), len(self.input_commands))
@@ -772,7 +805,8 @@ class DesktopService:
                 self.queue_paused, self.queue_pause_reason = False, ""
             else:
                 self.input_commands = [*self.input_commands, item]
-            self._persist_inputs(previous)
+            # Commit the occurrence counter and its queue receipt in the same snapshot.
+            self._persist_inputs(previous, previous_assistant=previous_assistant)
             self._emit({"type": "state", "state": self.state()})
             self._schedule_queue()
             return {"receipt": self._input_receipt(item), "state": self.state()}
@@ -804,8 +838,12 @@ class DesktopService:
     def _schedule_queue(self):
         if (not self.queue_paused and not self._closing and not self._workspace_mutating and not self.recovery
                 and not (self.task and not self.task.done())
-                and any(item["status"] in INPUT_PENDING for item in self.input_commands)):
+                and self._next_input() is not None):
             self.task = asyncio.create_task(self._queue_worker())
+
+    def _next_input(self):
+        return next((item for item in self.input_commands if item["status"] in INPUT_PENDING
+                     and self.assistant.may_run(item, self.config)), None)
 
     def _begin_run(self, prompt, command=None):
         self._require_run_config()
@@ -827,10 +865,12 @@ class DesktopService:
             (self.transcript, self.title, self.status, self.last_error, self._reply_index,
              self.input_commands, self._active_command) = previous
             raise
+        self._goal_evidence = set() if command and command.get("goal_id") else None
+        self._goal_confirmed = False
 
     async def _queue_worker(self):
         while not self.queue_paused and not self._closing:
-            command = next((item for item in self.input_commands if item["status"] in INPUT_PENDING), None)
+            command = self._next_input()
             if not command:
                 break
             try:
@@ -856,12 +896,18 @@ class DesktopService:
             elif action != "remove":
                 raise ValueError("输入操作须为 edit 或 remove。")
             previous = (copy.deepcopy(self.input_commands), self.queue_paused, self.queue_pause_reason)
+            previous_assistant = self.assistant
             if action == "edit":
+                if item.get("goal_id"):
+                    raise ValueError("已排队目标不支持直接改写，请移除后重新创建。")
                 item["prompt"] = params["prompt"]
             else:
                 self._transition_input(item, "cancelled", error="用户移除了尚未执行的输入。")
+                if item.get("goal_id"):
+                    self.assistant = copy.deepcopy(self.assistant)
+                    self.assistant.settle(item)
             item["updated_at"] = time.time()
-            self._persist_inputs(previous)
+            self._persist_inputs(previous, previous_assistant=previous_assistant)
             self._emit({"type": "state", "state": self.state()})
             return self.state()
 
@@ -893,8 +939,29 @@ class DesktopService:
         item = self._find_input(params.get("command_id"), items)
         return {"receipt": self._input_receipt(item) if item else None}
 
+    @contextlib.contextmanager
+    def _goal_scope(self):
+        # A saved schedule is scoped to one workspace, even if the user normally
+        # allows unrestricted interactive work. Preserve any stricter profile.
+        previous = None
+        self.agent.memory.scheduled = True
+        try:
+            if self.config["security_profile"] == "open":
+                executor = self.agent.executor
+                previous = self.agent.config.security, executor.security, executor.allowed_paths
+                policy = SecurityPolicy.from_config(
+                    {"security": desktop_security(self.config, self.cwd, scheduled=True)}, self.cwd)
+                self.agent.config.security = executor.security = policy
+                executor.allowed_paths = policy.normalized_roots(self.cwd)
+            yield
+        finally:
+            self.agent.memory.scheduled = False
+            if previous is not None:
+                self.agent.config.security, executor.security, executor.allowed_paths = previous
+
     async def _run(self, prompt, command_id=None):
         try:
+            command = None
             if command_id:
                 command = self._find_input(command_id)
                 if command.get("attachments"):
@@ -904,7 +971,9 @@ class DesktopService:
             options = {}
             if command_id and command.get('attachments'):
                 options['attachment_paths'] = [file['path'] for file in command['attachments']]
-            await self.agent.run(prompt, user_request=command['prompt'] if command_id else prompt, **options)
+            scheduled = command and command.get("goal_id")
+            with self._goal_scope() if scheduled else contextlib.nullcontext():
+                await self.agent.run(prompt, user_request=command['prompt'] if command_id else prompt, **options)
             self.last_error = self.agent.last_error
             self.status = ("error" if self.last_error else
                            "awaiting_input" if self.agent.stopped_reason == "awaiting_input" else "idle")
@@ -929,13 +998,16 @@ class DesktopService:
                 self.queue_paused = True
                 self.queue_pause_reason = "上次输入未完成，请核对结果后手动继续队列。"
             active_inputs = [item for item in self.input_commands if item['status'] == 'running']
+            before_settlement = copy.deepcopy(self.assistant) if self._goal_evidence is not None else None
             for item in active_inputs:
                 outcome = ("interrupted" if self.recovery else "failed" if self.last_error else
                            self.status if self.status in ("cancelled", "awaiting_input") else "completed")
                 self._transition_input(item, outcome)
+                self.assistant.settle(item, self._goal_confirmed)
                 if self.last_error:
                     item["error"] = self.last_error
             self._active_command = None
+            self._goal_evidence = None
             # An undelivered correction belongs to the run that just ended, not
             # to some later task. Keep it at its original place in the queue.
             for item in self.input_commands:
@@ -948,12 +1020,76 @@ class DesktopService:
                 self.last_error = f"会话保存失败：{exc}"
                 self.queue_paused = True
                 self.queue_pause_reason = "执行结果未成功保存，请核对本机记录后继续。"
+                if before_settlement is not None:
+                    self.assistant = before_settlement
                 for item in active_inputs:
                     self._transition_input(item, "interrupted", error=self.last_error)
+                    self.assistant.settle(item)
             self._emit({"type": "state", "state": self.state()})
             self._emit({"type": "run_finished", "status": self.status, "error": self.last_error})
             if not command_id and not self.queue_paused:
                 asyncio.get_running_loop().call_soon(self._schedule_queue)
+
+    def _goal_ready(self):
+        return (self.config.get("goals_enabled") and self.config.get("base_url") and self.config.get("model")
+                and not (self._closing or self.archived or self._workspace_mutating or self.recovery
+                         or self.pending_approval or self.queue_paused or self.status == "awaiting_input")
+                and not (self.task and not self.task.done())
+                and not any(item["status"] in INPUT_PENDING | {"running"} for item in self.input_commands))
+
+    def _assistant_view(self, changed=False):
+        return self._clean(self.assistant.view(self.config, self.input_commands, time.time(), changed=changed))
+
+    async def _assistant_action(self, method, params):
+        observing = method in ("goals_tick", "goals_list", "roles_list")
+        if observing and set(params) != {"session_id"}:
+            raise ValueError("仅接受当前会话编号。")
+        self._require_input_target(params.get("session_id"), archived_allowed=observing)
+        if method in ("goals_list", "roles_list"):
+            return self._assistant_view()
+        now = time.time()
+        if method == "goals_tick":
+            if not self._goal_ready():
+                return self._assistant_view()
+            goal = self.assistant.due_goal(now)
+            if not goal:
+                return self._assistant_view()
+        else:
+            self._require_idle()
+            flag = "roles_enabled" if method.startswith("roles_") else "goals_enabled"
+            if not self.config.get(flag):
+                raise ValueError("此功能已关闭，请先在设置中开启。")
+            goal = None
+            if method == "goals_update" and params.get("action") == "run":
+                if set(params) != {"session_id", "id", "action"} or not isinstance(params["id"], str):
+                    raise ValueError("请提供要执行的目标编号。")
+                if not self._goal_ready():
+                    raise ValueError("请先检查模型配置、当前会话和待发队列。")
+                goal = self.assistant.due_goal(now, params["id"])
+        source = self.assistant
+        candidate = copy.deepcopy(source)
+        if goal:
+            request = candidate.admit(goal["id"], now)
+            await self.submit_input(dict(request, session_id=self.session_id),
+                                    scheduled=(source, candidate, goal["id"]))
+            return self._assistant_view(True)
+
+        candidate.change(method, self._clean(params), now)
+        previous = (copy.deepcopy(self.input_commands), self.queue_paused, self.queue_pause_reason)
+        if method == "goals_update":
+            for item in self.input_commands:
+                if item.get("goal_id") == params["id"] and item["status"] in INPUT_PENDING:
+                    if params["action"] in ("complete", "delete"):
+                        self._transition_input(item, "cancelled", error="目标已结束。")
+                    elif params["action"] == "ack":
+                        raise ValueError("目标已有待执行回执。")
+        self.assistant = candidate
+        self._persist_inputs(previous, previous_assistant=source)
+        self.agent.role_prompt = candidate.role_prompt(self.config)
+        self._publish_state()
+        if method == "goals_update" and params.get("action") == "resume":
+            self._schedule_queue()
+        return self._assistant_view(True)
 
     async def dispatch(self, method, params=None):
         params = {} if params is None else params
@@ -981,6 +1117,9 @@ class DesktopService:
             raise ValueError("请先初始化服务。")
         if method == "get_state":
             return self.state()
+        if method in ("goals_tick", "goals_list", "goals_create", "goals_update",
+                      "roles_list", "roles_save", "roles_select", "roles_delete"):
+            return await self._assistant_action(method, params)
         if method in ("memory_backup", "memory_restore", "memory_share_preview",
                       "memory_share", "memory_cache", "memory_fact", "memory_access"):
             from .memory_actions import dispatch_memory

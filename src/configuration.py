@@ -25,7 +25,7 @@ RUNTIME_CONFIG_FIELDS = (
     'compaction', 'context', 'interfaces', 'tool_protocol', 'max_read_chars', 'max_retries',
     'retry_backoff_seconds', 'max_auto_continues', 'max_consecutive_failures', 'delivery_verify',
     'auto_verify_runnable_artifacts', 'max_delivery_fix_attempts', 'native_tools', 'disabled_native_tools',
-    'prompt_cache_key', 'anthropic_prompt_cache', 'memory',
+    'prompt_cache_key', 'anthropic_prompt_cache', 'memory', 'goals_enabled', 'roles_enabled',
     'disable_system_prompt', 'verbose', 'security', 'models', 'model_preference', 'model_discovery',
 )
 
@@ -50,7 +50,8 @@ def validate_runtime_settings(config: dict) -> None:
                     isinstance(value, list) and all(isinstance(item, str) for item in value)):
                 raise ValueError(f'{key} must be a tool name or a list of tool names')
     for key in ('enable_native_tools', 'use_builtin_system_prompt', 'disable_system_prompt',
-                'delivery_verify', 'auto_verify_runnable_artifacts', 'stream_options_include_usage', 'verbose'):
+                'delivery_verify', 'auto_verify_runnable_artifacts', 'stream_options_include_usage', 'verbose',
+                'goals_enabled', 'roles_enabled'):
         if key in config:
             check_boolean(key, config[key])
     context = config.get('context') or {}

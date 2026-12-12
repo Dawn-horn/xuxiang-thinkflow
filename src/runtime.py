@@ -282,6 +282,8 @@ def effective_config(config: dict, cwd: str = None) -> dict:
                           'profile': normalize_security_profile((config.get('security') or {}).get('profile', 'balanced'))}
     result['compaction'] = asdict(runtime.compaction)
     result['memory'] = asdict(runtime.memory)
+    result.setdefault('goals_enabled', False)
+    result.setdefault('roles_enabled', False)
     result['interfaces'] = {**asdict(runtime.interfaces), 'skills': asdict(runtime.skills)}
     result['tool_protocol'] = {'allow_legacy_tags': runtime.allow_legacy_tool_tags,
                                'require_final_response': runtime.require_final_response}

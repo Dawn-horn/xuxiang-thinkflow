@@ -1032,6 +1032,8 @@ def write_config_template(path: str):
         "max_read_chars": 200000,
         "verbose": False,
         "memory": asdict(MemoryConfig()),
+        "goals_enabled": False,
+        "roles_enabled": False,
         "compaction": {
             "enabled": True,
             "max_messages": 80,

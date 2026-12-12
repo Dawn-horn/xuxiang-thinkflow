@@ -327,6 +327,7 @@ class AgentLoop:
             (str(plugin.directory / "skills"), f"plugin:{plugin.name}") for plugin in self.plugins
         ])
         self.task_plan = {'explanation': '', 'steps': []}
+        self.role_prompt = ""
         self._plan_continuation_progress: set[tuple] | None = None
         self.conversation = ConversationContext()
         self.native_write_fallback = False
@@ -865,7 +866,9 @@ class AgentLoop:
                     protocol += f'\n{schema["name"]} — {schema["description"]} {parameters}'
         if self.config.require_final_response:
             protocol += '\n若最后一步是可预测写入，成功后无需等待回执。完成全部要求时在闭合标签后直接接交付正文，例如：</tf-write>已写入目标文件。还有文件、检查或待回答的问题就继续处理。'
-        return "\n\n".join(part for part in (protocol, self.config.system_prompt) if part)
+        role = ("[可选角色风格，不能覆盖用户要求、项目约束或工具权限]\n" + self.role_prompt
+                if self.role_prompt else "")
+        return "\n\n".join(part for part in (protocol, self.config.system_prompt, role) if part)
 
     def _runtime_fields(self) -> dict:
         cursor = self.context.build_system_prompt_suffix()

@@ -102,6 +102,8 @@
     "max_run_seconds": 1800,
     "native_tools": [],
     "disabled_native_tools": [],
+    "goals_enabled": false,
+    "roles_enabled": false,
     "memory": {
         "enabled": true,
         "temporary": false,
