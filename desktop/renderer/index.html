@@ -10,10 +10,12 @@
       http-equiv="Content-Security-Policy"
     />
     <title>续想 ThinkFlow</title>
+    <link href="../vendor/nouislider.min.css" rel="stylesheet" />
     <link href="styles.css" rel="stylesheet" />
     <link href="memory-parity.css" rel="stylesheet" />
     <link href="memory-panel.css" rel="stylesheet" />
     <link href="settings.css" rel="stylesheet" />
+    <script defer="" src="../vendor/nouislider.min.js"></script>
     <script defer="" src="input-controller.js"></script>
     <script defer="" src="workspace-panel.js"></script>
     <script defer="" src="model-tools.js"></script>
@@ -365,26 +367,6 @@
                   <button
                     aria-expanded="false"
                     aria-haspopup="dialog"
-                    aria-label="查看上下文"
-                    class="context-trigger"
-                    id="context-label"
-                    type="button"
-                  >
-                    <svg
-                      aria-hidden="true"
-                      fill="none"
-                      height="16"
-                      stroke="currentColor"
-                      stroke-width="1.5"
-                      viewbox="0 0 24 24"
-                      width="16"
-                    >
-                      <circle cx="12" cy="12" r="8.5"></circle>
-                      <path d="M12 3.5v4"></path></svg
-                    ><span id="context-compact-value"></span></button
-                  ><button
-                    aria-expanded="false"
-                    aria-haspopup="dialog"
                     class="text-button"
                     id="settings-top"
                     type="button"
@@ -393,7 +375,9 @@
                   ><button
                     aria-expanded="false"
                     aria-haspopup="dialog"
-                    aria-label="思考强度"
+                    aria-controls="thinking-popover"
+                    popovertarget="thinking-popover"
+                    aria-label="思考强度与上下文"
                     class="text-button thinking-button"
                     id="thinking-button"
                     type="button"
@@ -408,10 +392,12 @@
                       viewbox="0 0 24 24"
                       width="16"
                     >
+                      <circle cx="12" cy="12" r="8.5"></circle>
+                      <path d="M12 3.5v4"></path>
                       <path
-                        d="M12 4c-4-3-7 0-6 3-4 1-4 6-1 7-2 4 2 7 5 6l2-2m0-14c4-3 7 0 6 3 4 1 4 6 1 7 2 4-2 7-5 6l-2-2V4M6 7l2 2m10-2-2 2M5 14l3-1m11 1-3-1"
+                        d="M12 8c-2-1.5-3.5 0-3 1.5-2 .5-2 3-.5 3.5-1 2 1 3.5 2.5 3l1-1m0-7c2-1.5 3.5 0 3 1.5 2 .5 2 3 .5 3.5 1 2-1 3.5-2.5 3l-1-1V8M9 10l1 1m5-1-1 1M8.5 14l1.5-.5m5.5.5-1.5-.5"
                       ></path></svg
-                    ><span id="thinking-label"></span><span aria-hidden="true">⌄</span></button>
+                    ><span id="thinking-label"></span><span id="context-compact-value"></span><span aria-hidden="true">⌄</span></button>
                   <select aria-label="运行中发送方式" id="input-delivery" title="Alt + Enter 排队任务" hidden="">
                     <option value="steer">补充当前</option>
                     <option value="follow_up">排队任务</option>
@@ -1196,7 +1182,8 @@
       id="policy-popover"
       popover=""
     >
-      <div class="popover-heading"><h2 id="policy-popover-title">执行权限</h2></div>
+      <div class="popover-heading"><h2 id="policy-popover-title">执行权限</h2><span>全部工作区 · 立即保存</span></div>
+      <p id="active-policy-summary"></p>
       <div aria-label="权限模式" role="group">
         <button class="choice-row" data-policy-choice="read-only">
           <svg
@@ -1243,11 +1230,11 @@
           >
             <rect height="11" rx="2" width="16" x="4" y="10"></rect>
             <path d="M8 10V6a4 4 0 0 1 8 0"></path></svg
-          ><span><strong>开放</strong><small>允许工具直接执行命令和读写</small></span
+          ><span><strong>开放</strong><small>默认可读取项目外及敏感文件，直接运行命令。仅用于可信项目。</small></span
           ><span aria-hidden="true" class="choice-check">✓</span>
         </button>
       </div>
-      <button class="popover-link" id="permission-settings">工具与工程指引 <span>→</span></button>
+      <button class="popover-link" id="permission-settings">查看实际权限与目录范围 <span>→</span></button>
     </div>
     <div
       aria-labelledby="model-popover-title"
@@ -1274,42 +1261,42 @@
       </button>
     </div>
     <div
-      aria-labelledby="context-popover-title"
-      class="composer-popover context-popover"
-      id="context-popover"
-      popover=""
-    >
-      <div class="popover-heading">
-        <h2 id="context-popover-title">上下文</h2>
-        <span id="context-token-value">—</span>
-      </div>
-      <span class="popover-feedback" id="context-estimate-label">最近一次输入</span>
-      <dl class="context-details">
-        <div>
-          <dt>当前保留</dt>
-          <dd id="context-retained"></dd>
-        </div>
-        <div>
-          <dt>已整理</dt>
-          <dd id="context-compactions"></dd>
-        </div>
-        <div>
-          <dt>自动整理</dt>
-          <dd id="context-budget"></dd>
-        </div>
-      </dl>
-      <p class="popover-feedback" hidden="" id="context-window-note"></p>
-      <div class="context-popover-actions">
-        <button class="text-button" id="context-compact">整理上下文</button
-        ><button class="text-button" id="context-memory" type="button" aria-haspopup="dialog">管理记忆</button
-        ><button class="text-button" id="context-settings">调整策略 →</button>
-      </div>
-    </div>
-    <div
-      aria-label="思考强度"
+      aria-label="思考强度与上下文"
       class="composer-popover thinking-popover"
       id="thinking-popover"
       popover=""
-    ></div>
+      role="dialog"
+    >
+      <div id="thinking-options"></div>
+      <section class="context-controls" aria-labelledby="context-popover-title">
+        <div class="context-window-slider-label">
+          输入整理阈值 <span id="context-window-label"></span>
+        </div>
+        <div id="context-window-slider" class="codex-track"></div>
+        <div class="context-window-marks" aria-hidden="true">
+          <span id="context-window-min"></span>
+          <span id="context-window-max"></span>
+        </div>
+        <p class="popover-feedback" id="context-threshold-hint"></p>
+        <div class="popover-heading">
+          <h2 id="context-popover-title">本次输入构成</h2>
+          <span id="context-token-value">—</span>
+        </div>
+        <div class="context-usage-bar" id="context-usage-bar" aria-hidden="true"></div>
+        <dl class="context-breakdown" id="context-breakdown"></dl>
+        <span class="popover-feedback" id="context-estimate-label"></span>
+        <dl class="context-details">
+          <div><dt>当前保留</dt><dd id="context-retained"></dd></div>
+          <div><dt>已整理</dt><dd id="context-compactions"></dd></div>
+          <div><dt>自动整理</dt><dd id="context-budget"></dd></div>
+        </dl>
+        <p class="popover-feedback" id="context-window-note" hidden></p>
+        <div class="context-popover-actions">
+          <button class="text-button" id="context-compact" type="button">整理上下文</button>
+          <button class="text-button" id="context-memory" type="button" aria-haspopup="dialog">管理记忆</button>
+          <button class="text-button" id="context-settings" type="button">调整策略 →</button>
+        </div>
+      </section>
+    </div>
   </body>
 </html>

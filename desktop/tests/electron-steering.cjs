@@ -60,7 +60,7 @@ async function until(check, label) {
 }
 async function main() {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  const env = { ...process.env, THINKFLOW_TEST_USER_DATA: userData };
+  const env = { ...process.env, THINKFLOW_HOME: directory, THINKFLOW_TEST_USER_DATA: userData };
   delete env.ELECTRON_RUN_AS_NODE;
   app = await electron.launch(packaged ? {
     executablePath: path.join(JSON.parse(fs.readFileSync(path.join(root, 'artifacts/latest-desktop.json'), 'utf8')).path, 'ThinkFlow.exe'),
@@ -146,7 +146,7 @@ async function main() {
   await page.waitForFunction(() => document.getElementById('workspace-upper').getAnimations().length === 0);
   await prompt.fill('待编辑草稿');
   const layout = await page.evaluate(() => {
-    const ids = ['attach-file', 'policy-button', 'context-label', 'settings-top', 'thinking-button', 'input-delivery', 'send'];
+    const ids = ['attach-file', 'policy-button', 'settings-top', 'thinking-button', 'input-delivery', 'send'];
     const composer = document.getElementById('composer').getBoundingClientRect();
     const controls = ids.map(id => document.getElementById(id).getBoundingClientRect());
     return {
