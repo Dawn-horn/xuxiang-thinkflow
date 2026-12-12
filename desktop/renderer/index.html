@@ -11,6 +11,7 @@
     />
     <title>续想 ThinkFlow</title>
     <link href="styles.css" rel="stylesheet" />
+    <link href="memory-panel.css" rel="stylesheet" />
     <script defer="" src="input-controller.js"></script>
     <script defer="" src="workspace-panel.js"></script>
     <script defer="" src="model-tools.js"></script>
@@ -21,6 +22,9 @@
     <script defer="" src="terminal-panel.js"></script>
     <script defer="" src="git-panel.js"></script>
     <script defer="" src="composer-controls.js"></script>
+    <script defer="" src="memory-panel.js"></script>
+    <script defer="" src="memory-options.js"></script>
+    <script defer="" src="memory-assistant.js"></script>
     <script defer="" src="developer-settings.js"></script>
     <script defer="" src="message-markdown.js"></script>
     <script defer="" src="app.js"></script>
@@ -212,6 +216,7 @@
                     <hr />
                     <button class="quiet-button" id="fork">创建分支</button
                     ><button class="quiet-button" id="compact">压缩上下文</button
+                    ><button class="quiet-button" id="open-memory" aria-haspopup="dialog">管理记忆</button
                     ><button class="quiet-button" id="export">导出会话</button>
                     <hr />
                     <button id="show-shortcuts">快捷键</button>
@@ -315,6 +320,7 @@
               <button class="legacy-input-notice" hidden="" id="legacy-input-notice">
                 发现旧版待发内容，请手动核对迁移 →
               </button>
+              <button class="legacy-input-notice" id="memory-reminder" hidden></button>
               <div
                 aria-label="已引用文件"
                 class="attachment-chips"
@@ -666,6 +672,16 @@
         </section>
       </div>
     </div>
+    <dialog aria-labelledby="discard-title" aria-describedby="discard-detail" id="discard-dialog">
+      <form method="dialog">
+        <div class="dialog-header"><h2 id="discard-title">放弃未保存的修改？</h2></div>
+        <p id="discard-detail" class="dialog-body"></p>
+        <div class="dialog-footer">
+          <button value="keep" class="primary-button" autofocus>继续编辑</button>
+          <button value="discard" class="quiet-button">放弃修改</button>
+        </div>
+      </form>
+    </dialog>
     <dialog aria-labelledby="settings-title" id="settings-dialog">
       <form id="settings-form">
         <div class="dialog-header">
@@ -1038,6 +1054,111 @@
         </div>
       </form>
     </dialog>
+    <dialog id="memory-dialog" aria-labelledby="memory-title">
+      <div class="dialog-header">
+        <h2 id="memory-title">本地记忆</h2>
+        <nav id="memory-tabs" aria-label="记忆与助手">
+          <button data-page="records">记录</button>
+          <button data-page="options">设置</button>
+          <button data-page="data">备份与共享</button>
+          <button data-page="goals">长期目标</button>
+          <button data-page="roles">角色</button>
+        </nav>
+        <button class="text-button" id="memory-refresh">刷新</button>
+        <button class="close-button" id="memory-close" aria-label="关闭记忆管理">×</button>
+      </div>
+      <div id="memory-records" class="memory-columns">
+        <section class="memory-browser" aria-label="查找记忆">
+          <div class="memory-filters">
+            <button id="memory-all" aria-pressed="true">全部记录</button>
+            <button id="memory-last" aria-pressed="false">上次注入</button>
+          </div>
+          <input id="memory-query" type="search" autocomplete="off" aria-label="搜索记忆" placeholder="搜索记忆" autofocus />
+          <button class="text-button" id="memory-add" hidden>＋ 添加事实或偏好</button>
+          <div id="memory-list" aria-label="记忆列表"></div>
+        </section>
+        <section id="memory-detail" aria-label="记忆详情" hidden>
+          <p id="memory-meta"></p>
+          <h3 id="memory-name"></h3>
+          <code id="memory-ref"></code>
+          <div id="memory-actions"></div>
+          <form id="memory-editor" hidden>
+            <select id="memory-kind" aria-label="记录类型" hidden>
+              <option value="fact">项目事实</option>
+              <option value="preference">项目偏好</option>
+            </select>
+            <label for="memory-text" id="memory-edit-label">纠正内容</label>
+            <textarea id="memory-text" rows="4" required placeholder="填写今后应使用的内容，原始记录保留可查"></textarea>
+            <div>
+              <span id="memory-count"></span>
+              <button class="text-button" type="button" id="memory-cancel">取消</button>
+              <button class="primary-button" type="submit" id="memory-save">保存纠正</button>
+            </div>
+          </form>
+          <pre id="memory-content" tabindex="0" aria-label="来源内容"></pre>
+          <button class="text-button" id="memory-more" hidden>继续读取</button>
+        </section>
+        <p id="memory-empty"></p>
+      </div>
+      <section class="memory-page" id="memory-options" hidden>
+        <div id="memory-switches"></div>
+        <div id="memory-cache"></div>
+      </section>
+      <section class="memory-page" id="memory-data" hidden>
+        <h3>备份与合并恢复</h3>
+        <p class="field-hint">文件保存在当前工作区的 .thinkflow/backups/。备份包含本项目的日志和修订，包括已关闭类别的旧记录。请妥善保管，不要提交到代码仓库。</p>
+        <p class="field-hint">未自定义记忆文件时也会包含项目 MEMORY.md。备份可能含敏感信息，不含全局或自定义记忆文件、模型和会话快照。恢复时合并记录，跳过重复项，不覆盖冲突内容。</p>
+        <label for="memory-filename">备份文件名</label>
+        <input id="memory-filename" autocomplete="off" placeholder="请输入 .json 文件名" />
+        <div class="memory-inline">
+          <button class="primary-button" id="memory-backup">创建备份</button>
+          <button class="text-button" id="memory-restore">从此文件恢复</button>
+        </div>
+        <h3>选择性共享</h3>
+        <p class="field-hint">在记录中选择一条有效记忆，点「共享到其他工作区」，选择本机目录并确认预览。只复制这一条有效文字和来源标识，最多 2,000 字。原始对话须先纠正为摘要。后续修改不会同步。</p>
+        <button class="text-button" id="memory-choose">去选择记录 →</button>
+      </section>
+      <section class="memory-page" id="memory-goals" hidden>
+        <label class="memory-option"><span>主动调度 · 全部工作区 · 立即保存<small>下方目标仅属于当前会话。桌面开启且选中对应会话时才检查。关闭后保留目标，重开后会处理到期目标。</small></span>
+          <input id="goals-enabled" type="checkbox" role="switch" /></label>
+        <details id="goal-new">
+          <summary>＋ 添加长期目标</summary>
+          <form id="goal-form">
+            <label>目标或提醒内容<textarea name="title" rows="2" required></textarea></label>
+            <label>停止条件<textarea name="stop_condition" rows="2" required placeholder="达到条件后结束目标"></textarea></label>
+            <div class="memory-form-grid">
+              <label>首次触发时间<input type="datetime-local" name="due_at" required /></label>
+              <label>触发方式<select name="mode"><option value="remind">仅提醒我</option><option value="auto">自动执行任务</option></select></label>
+              <label>间隔分钟，0 表示仅一次<input type="number" name="interval_minutes" min="0" max="525600" value="0" required /></label>
+              <label>最多次数<input type="number" name="max_runs" min="1" max="1000" value="1" required /></label>
+            </div>
+            <p class="field-hint" id="goal-mode-hint"></p>
+            <button class="primary-button" type="submit">添加目标</button>
+          </form>
+        </details>
+        <div id="goal-list"></div>
+      </section>
+      <section class="memory-page" id="memory-roles" hidden>
+        <label class="memory-option"><span>使用会话角色 · 全部工作区 · 立即保存<small>下方角色仅属于当前会话。关闭开关会暂停所有会话的角色指引，已保存的角色和对话会保留。</small></span>
+          <input id="roles-enabled" type="checkbox" role="switch" /></label>
+        <details id="role-new">
+          <summary>＋ 添加角色</summary>
+          <form id="role-form">
+            <label>名称<input name="name" required placeholder="例如，代码审查助手" /></label>
+            <label>角色指引<textarea rows="5" name="prompt" required placeholder="说明希望模型如何参与本会话"></textarea></label>
+            <div class="memory-inline">
+              <button class="primary-button" type="submit">保存并选用</button>
+              <button type="button" id="role-cancel" class="text-button">取消</button>
+            </div>
+          </form>
+        </details>
+        <div id="role-list"></div>
+      </section>
+      <div class="dialog-footer">
+        <span id="memory-status" role="status"></span>
+        <button class="text-button" id="memory-retry" hidden>重试</button>
+      </div>
+    </dialog>
     <dialog aria-labelledby="command-title" id="command-dialog">
       <div class="dialog-header">
         <h2 id="command-title">搜索会话与操作</h2>
@@ -1272,6 +1393,7 @@
       <p class="popover-feedback" hidden="" id="context-window-note"></p>
       <div class="context-popover-actions">
         <button class="text-button" id="context-compact">整理上下文</button
+        ><button class="text-button" id="context-memory" type="button" aria-haspopup="dialog">管理记忆</button
         ><button class="text-button" id="context-settings">调整策略 →</button>
       </div>
     </div>

@@ -122,6 +122,7 @@ function updateControls() {
   $('resume-queue').disabled = busy || sending || !canRun();
   $('pause-queue').disabled = busy || !connected;
   updateWorkspaceControls();
+  updateMemoryControls();
   $('new-terminal').disabled = !connected || !state.cwd || terminalCreating;
   const hint = active ? 'Enter 发送 · Shift + Enter 换行 · Alt + Enter 排队任务' : state.recovery_required ? '请先核对上次中断的操作' : !state.cwd ? '请先选择工作区' : !state.config.base_url || !state.config.model ? '请先在设置中连接模型端点' : currentSession()?.archived ? '会话已归档，请先恢复' : 'Enter 发送 · Shift + Enter 换行';
   $('composer-hint').textContent = hint;
@@ -339,6 +340,15 @@ function openSettings(page = 'connection') {
   syncRuntimeFields(); selectSettingsPage(typeof page === 'string' ? page : 'connection');
   updatePolicy(); updateThinkingSettings(); $('settings-dialog').showModal();
 }
+function askDiscard(description, discard) {
+  const dialog = $('discard-dialog');
+  $('discard-detail').textContent = description;
+  dialog.returnValue = '';
+  dialog.addEventListener('close', () => {
+    if (dialog.returnValue === 'discard') discard();
+  }, { once: true });
+  dialog.showModal();
+}
 function closeSettings() { if (!busy) { $('settings-dialog').close(); $('settings-form').elements.namedItem('api_key').value = ''; } }
 function updatePolicy() { $('policy-description').textContent = policies[$('settings-form').elements.namedItem('security_profile').value]; }
 function updateEngineeringGuidance() { $('custom-engineering-guidance').hidden = $('engineering-guidance').value !== 'custom'; }
@@ -518,6 +528,7 @@ function initializeNavigation() {
   new ResizeObserver(() => { positionBottomButton(); resizePrompt(); }).observe($('messages-scroll'));
   addEventListener('beforeunload', saveDraft);
 }
+const { sync: updateMemoryControls, open: openMemory } = initializeMemoryPanel();
 initializeWorkbenchLayout();
 initializeTerminalPanel();
 initializeDeveloperSettings();
