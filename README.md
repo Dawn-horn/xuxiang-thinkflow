@@ -1,4 +1,28 @@
-# 续想 ThinkFlow
+# 续想 ThinkFlow · 记忆与桌面增强版
+
+[Dawn-horn 维护的开源 Fork](https://github.com/Dawn-horn/xuxiang-thinkflow)，基于沐雪清泽的 [ThinkFlow v0.11.1](https://github.com/muxueqingze/xuxiang-thinkflow/tree/v0.11.1)。保留上游提交历史与 [MIT 许可](LICENSE)。
+
+在这个版本中，你可以按工作区管理记忆，查看和纠正模型引用的资料，设置长期目标和会话角色。桌面端增加了可搜索的中文设置、多模型预设和自动整理条件。命令行支持按项目恢复会话，重启后可以继续处理暂停的待发队列。
+
+## 从源码开始
+
+使用 Python 3.12 或更高版本。桌面开发另需 Node.js 22.12 或更高版本。在仓库根目录运行以下命令。
+
+```sh
+python -m pip install -e .
+python run.py --help
+npm --prefix desktop ci
+npm --prefix desktop start
+```
+
+首次启动桌面端，选择工作区，按 `Ctrl+,` 填写模型名称、服务地址和所需密钥。设置中可以直接搜索“聊天记录”“运行时间”或 `memory.recall_chars`。凭据请通过本机设置或环境变量提供，勿提交会话、记忆和配置文件。
+
+- [Windows 便携版的构建与使用](README-PORTABLE.md) · [桌面开发与验证](desktop/README.md) · [代码地图](docs/代码地图.md)
+- 本 Fork 的贡献请提交到 [Dawn-horn/xuxiang-thinkflow 的 main](https://github.com/Dawn-horn/xuxiang-thinkflow/pulls)。下方的历史版本、安装包、npm 与评测数据来自上游。体验本 Fork 的新增功能请使用上面的源码或自行构建便携包。
+
+---
+
+## 上游项目说明
 
 Language: [中文](README.md) | [English](README.en.md)
 

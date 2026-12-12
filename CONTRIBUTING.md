@@ -1,3 +1,5 @@
+本 Fork 的代码贡献请将目标仓库设为 [Dawn-horn/xuxiang-thinkflow](https://github.com/Dawn-horn/xuxiang-thinkflow/pulls)，目标分支为 `main`。下方反馈入口属于上游项目，仅供上游问题使用。
+
 # 参与 ThinkFlow
 
 [English](CONTRIBUTING.en.md)

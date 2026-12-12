@@ -3,6 +3,7 @@
   "version": "0.11.1",
   "description": "Xuxiang / ThinkFlow streaming execution agent harness.",
   "author": "沐雪清泽",
+  "contributors": ["Dawn-horn"],
   "license": "MIT",
   "bin": {
     "thinkflow": "bin/thinkflow.js",
@@ -46,10 +47,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/muxueqingze/xuxiang-thinkflow.git"
+    "url": "git+https://github.com/Dawn-horn/xuxiang-thinkflow.git"
   },
-  "homepage": "https://github.com/muxueqingze/xuxiang-thinkflow#readme",
+  "homepage": "https://github.com/Dawn-horn/xuxiang-thinkflow#readme",
   "bugs": {
-    "url": "https://github.com/muxueqingze/xuxiang-thinkflow/issues"
+    "url": "https://github.com/Dawn-horn/xuxiang-thinkflow/pulls"
   }
 }

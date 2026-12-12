@@ -1,3 +1,5 @@
+For this fork, target pull requests at [Dawn-horn/xuxiang-thinkflow](https://github.com/Dawn-horn/xuxiang-thinkflow/pulls) on `main`. The feedback links below apply to upstream issues.
+
 # Contributing to ThinkFlow
 
 [简体中文](CONTRIBUTING.md)

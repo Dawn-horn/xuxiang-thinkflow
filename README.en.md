@@ -1,3 +1,9 @@
+# ThinkFlow · Memory and desktop enhancements
+
+This [fork maintained by Dawn-horn](https://github.com/Dawn-horn/xuxiang-thinkflow) builds on [ThinkFlow v0.11.1](https://github.com/muxueqingze/xuxiang-thinkflow/tree/v0.11.1) by 沐雪清泽 and retains its [MIT license](LICENSE). It adds project memory controls, session roles and goals, desktop settings and portable Windows builds. See the [source quick start](README.md) and [portable guide](README-PORTABLE.md) in Chinese. Release downloads and npm packages mentioned below refer to upstream.
+
+---
+
 > ThinkFlow 0.11.1 fixes tool calls following quoted DeepSeek examples, session restore, and provider switching. See the [release notes](docs/release-0.11.1.md).
 
 # Xuxiang ThinkFlow
