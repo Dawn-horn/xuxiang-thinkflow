@@ -28,10 +28,11 @@ def _settings(config):
 
 async def _request(config, method, path, body=None):
     base, headers = _settings(config)
+    timeout = (config.get("model_discovery", {}).get("timeout_seconds", 20) if method == "GET" else 20)
     try:
-        async with asyncio.timeout(22):
+        async with asyncio.timeout(timeout if method == "GET" else 22):
             async with httpx.AsyncClient(base_url=base, headers=headers,
-                                         timeout=httpx.Timeout(20, connect=10), follow_redirects=False) as client:
+                                         timeout=httpx.Timeout(timeout, connect=min(timeout, 10)), follow_redirects=False) as client:
                 async with client.stream(method, path, json=body) as response:
                     if response.status_code != 200:
                         descriptions = {401: '密钥无效或已过期', 403: '没有模型访问权限',
@@ -56,17 +57,24 @@ async def _request(config, method, path, body=None):
 
 
 async def catalog(config):
-    base, _ = _settings(config)
-    if config.get('provider') == 'anthropic':
-        path = '/models' if urlsplit(base).path.endswith('/v1') else '/v1/models'
-    else:
-        path = openai_models_path(base)
     started = time.monotonic()
-    payload = await _request(config, 'GET', path)
-    models = extract_model_ids(payload)
-    if not models:
-        raise ValueError('服务没有返回模型列表；仍可手动填写模型名称。')
-    return {'models': models[:500], 'latency_ms': round((time.monotonic() - started) * 1000)}
+    discovery = config.get('model_discovery', {})
+    models = list(config.get('models', []))
+    remote = []
+    if discovery.get('enabled', True) and (config.get('base_url') or not models):
+        base, _ = _settings(config)
+        path = openai_models_path(base, discovery.get('path', ''))
+        payload = await _request(config, 'GET', path)
+        remote = extract_model_ids(payload)
+        models.extend(remote)
+        if not models:
+            raise ValueError('服务没有返回模型列表；仍可手动填写模型名称。')
+    models = list(dict.fromkeys(models))
+    order = dict.fromkeys(name.casefold() for name in config.get('model_preference', []))
+    preferred = {name: index for index, name in enumerate(order)}
+    models.sort(key=lambda name: preferred.get(name.casefold(), len(preferred)))
+    return {'models': models[:500], 'remote_models': remote[:500],
+            'latency_ms': round((time.monotonic() - started) * 1000)}
 
 
 async def probe(config):

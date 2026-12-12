@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import copy
+from dataclasses import asdict
 import hashlib
 import json
 import math
@@ -16,17 +17,22 @@ from pathlib import Path
 import re
 import sys
 import time
-from urllib.parse import urlsplit
 import uuid
 
 from .runtime import create_agent, resolve_system_prompt, build_agent_config
+from .runtime_context import portable_root, workspace_identity
 from .provider import normalize_max_tokens, thinking_kind, thinking_setting, thinking_label, validate_thinking_budget
 from .model_registry import merge_active_provider
+from .memory_inject import MemoryConfig
 from .configuration import RUNTIME_CONFIG_FIELDS, validate_runtime_settings
 from .desktop_terminal import DesktopTerminals
 from .desktop_catalog import runtime_catalog, read_catalog_skill
+from .desktop_config import desktop_security, validate_desktop_runtime
+from .interfaces import deepseek_environment_key
 from .session import SessionStore
+from .security import SecurityPolicy
 from .workspace_git import git_diff, git_status
+from .portable_environment import load_portable_keys
 
 
 DEFAULT_CONFIG = {
@@ -36,6 +42,9 @@ DEFAULT_CONFIG = {
     "use_builtin_system_prompt": True, "system_prompt": "",
     "security_profile": "balanced",
     "thinking_budget": 0, "thinking_mode": "disabled", "reasoning_effort": "high", "stream_options_include_usage": True,
+    "memory": asdict(MemoryConfig()),
+    "providers": {},
+    "active_provider": "",
 }
 SESSION_ID = re.compile(r"^[a-f0-9]{32}$")
 COMMAND_ID = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
@@ -46,10 +55,11 @@ WORKSPACE_TOOLS = {"git_status", "git_diff", "terminal_list", "terminal_create",
 
 
 class DesktopService:
-    def __init__(self, emit=None):
+    def __init__(self, emit=None, *, secrets=()):
         self.emit = emit or (lambda event: None)
         self.data_dir: Path | None = None
         self.cwd = ""
+        self.portable_root = portable_root()
         self.config = dict(DEFAULT_CONFIG)
         self.agent = None
         self.store = None
@@ -70,7 +80,7 @@ class DesktopService:
         self._reply_index = None
         self._last_event_state = 0.0
         self._shutdown = False
-        self._secrets: set[str] = set()
+        self._secrets: set[str] = set(secrets)
         self.terminals = DesktopTerminals(self.emit, self._clean, self._secrets.copy)
         self.stream_id = uuid.uuid4().hex
         self.seq = 0
@@ -90,7 +100,7 @@ class DesktopService:
                 value = value.replace(key, "[REDACTED]")
             return value
         if isinstance(value, dict):
-            return {k: self._clean(v) for k, v in value.items() if k != "api_key"}
+            return {k: self._clean(v) for k, v in value.items() if k not in ("api_key", "deepseek_api_key")}
         if isinstance(value, list):
             return [self._clean(v) for v in value]
         return value
@@ -113,8 +123,12 @@ class DesktopService:
             raise ValueError("请先停止当前运行，再切换工作区、会话或配置。")
 
     @property
+    def workspace_key(self):
+        return workspace_identity(Path(self.cwd), self.portable_root) if self.cwd else ""
+
+    @property
     def session_root(self):
-        canonical = os.path.normcase(self.cwd)
+        canonical = os.path.normcase(self.workspace_key)
         digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:24]
         return self.data_dir / "workspaces" / digest / "sessions"
 
@@ -149,7 +163,7 @@ class DesktopService:
         self._assign_message_ids()
         snapshot = self.agent.to_snapshot()
         snapshot["desktop"] = {
-            "id": self.session_id, "cwd": self.cwd, "title": self.title,
+            "id": self.session_id, "cwd": self.workspace_key, "title": self.title,
             "title_custom": self.title_custom,
             "pinned": self.pinned, "archived": self.archived,
             "updated_at": time.time(), "status": self.status,
@@ -164,19 +178,20 @@ class DesktopService:
 
     def _config_for_agent(self):
         config = merge_active_provider(self.config)
-        config["security"] = {"profile": config.pop("security_profile")}
-        if config["security"]["profile"] == "balanced":
-            config["security"]["approval_mode"] = "request_all"
-        config["verbose"] = False
+        config["security"] = desktop_security(config, self.cwd or ".")
+        config["model_discovery"] = {"enabled": True, **config.get("model_discovery", {})}
         return config
 
-    async def _replace_agent(self, snapshot=None, *, output_dir, close_previous=True):
+    async def _replace_agent(self, snapshot=None, *, output_dir, close_previous=True, session_id=None):
         config = self._config_for_agent()
         system = resolve_system_prompt(config, cwd=self.cwd)
         candidate = create_agent(config, system, self.cwd,
                                  event_sink=self._on_agent_event, approval_handler=self._approval,
                                  steering_source=self._take_steering)
         try:
+            candidate.desktop_session_id = session_id or self.session_id
+            if getattr(candidate, "interfaces", None):
+                candidate.interfaces.desktop_policy = True
             candidate.set_output_secrets(self._secrets)
             candidate.bind_output_store(output_dir)
             if snapshot:
@@ -194,6 +209,9 @@ class DesktopService:
 
     def _on_agent_event(self, event):
         kind = event.get("type")
+        if self.config.get("verbose") and kind in ("parser_error", "provider_protocol_error"):
+            code = event.get("error_kind") or event.get("kind") or "unknown"
+            self._emit({"type": "status_notice", "message": f"工具协议诊断 · {code}"})
         if kind in ("run_finished", "approval_required"):
             # The service emits these only after its own lifecycle state is ready.
             return
@@ -251,11 +269,12 @@ class DesktopService:
         if not self.cwd or not self.data_dir:
             return []
         result = []
+        workspace_key = self.workspace_key
         for path in self.session_root.glob("*.json"):
             try:
                 data = SessionStore.inspect(path)
                 meta = data.get("desktop", {})
-                if meta.get("cwd") != self.cwd:
+                if meta.get("cwd") != workspace_key:
                     continue
                 title = meta.get("title", "新会话")
                 if not isinstance(title, str):
@@ -297,11 +316,25 @@ class DesktopService:
                 content = "[此条内容较长，界面仅显示末尾32000字符；完整内容保留在本机，导出上限1600万字符。]\n\n" + content[-32000:]
             visible_messages.append({"id": message["id"], "role": message["role"], "content": content,
                                      **({"attachments": message["attachments"]} if message.get("attachments") else {})})
-        provider = self.agent.config.provider if self.agent else build_agent_config(self._config_for_agent(), system_prompt='', cwd=self.cwd or '.').provider
+        runtime = self.agent.config if self.agent else build_agent_config(
+            self._config_for_agent(), system_prompt='', cwd=self.cwd or '.')
+        provider = runtime.provider
+        web = runtime.interfaces.web
+        policy = runtime.security
         return self._clean({
-            "cwd": self.cwd, "status": self.status, "config": {
+            "cwd": self.cwd, "workspace_key": self.workspace_key, "status": self.status, "config": {
                 **{k: v for k, v in self.config.items() if k != "api_key"},
                 "has_api_key": bool(self.config.get("api_key")),
+                "has_deepseek_api_key": bool(web.deepseek_api_key),
+                "has_deepseek_env_key": bool(deepseek_environment_key(web.deepseek_base_url)),
+            },
+            "effective_security": {
+                "allowed_roots": policy.normalized_roots(self.cwd) if self.cwd else
+                                 (["."] if self.config["security_profile"] != "open" else policy.allowed_roots),
+                "read_only": policy.read_only, "allow_sensitive_paths": policy.allow_sensitive_paths,
+                "bash_policy": policy.bash_policy, "approval_mode": policy.approval_mode,
+                "env_passthrough": policy.env_passthrough, "bash_timeout_seconds": policy.bash_timeout_seconds,
+                "max_bash_output_chars": policy.max_bash_output_chars,
             },
             "session_id": self.session_id, "sessions": self.sessions(),
             "stream_id": self.stream_id, "seq": self.seq,
@@ -321,6 +354,7 @@ class DesktopService:
 
     @staticmethod
     def _validate_config(config):
+        validate_desktop_runtime(config)
         validate_runtime_settings(config)
         build_agent_config(config, system_prompt='', cwd='.')
         if config["provider"] not in ("openai", "anthropic"):
@@ -338,15 +372,9 @@ class DesktopService:
         for field in ("base_url", "api_path", "model", "api_key", "system_prompt"):
             if not isinstance(config[field], str):
                 raise ValueError(f"{field} 须为文本。")
-        if config["base_url"]:
-            url = urlsplit(config["base_url"])
-            if url.scheme not in ("http", "https") or not url.hostname or url.username or url.password:
-                raise ValueError("端点须为不含账号密码的 HTTP(S) URL。")
-            if url.query or url.fragment:
-                raise ValueError("端点不可包含查询参数或片段。")
-        if config["api_path"] and (not config["api_path"].startswith("/") or config["api_path"].startswith("//")):
-            raise ValueError("API 路径须以单个 / 开头。")
         budget = normalize_max_tokens(config["max_tokens"])
+        if budget is not None and budget > 1_000_000:
+            raise ValueError("输出上限最多为 1000000 个 token。")
         if config["provider"] == "anthropic" and budget is None:
             raise ValueError("Anthropic 必须设置正整数 max_tokens，不支持省略输出预算。")
         config["max_tokens"] = budget
@@ -364,6 +392,10 @@ class DesktopService:
 
     async def configure(self, params):
         self._require_idle()
+        if set(params) - DEFAULT_CONFIG.keys() - set(RUNTIME_CONFIG_FIELDS) - {"clear_api_key", "replace_runtime_config"}:
+            raise ValueError("桌面配置中存在不支持的字段。")
+        if any(type(params.get(key, False)) is not bool for key in ("clear_api_key", "replace_runtime_config")):
+            raise ValueError("清除密钥和替换配置须使用布尔值。")
         candidate = dict(self.config)
         if params.get('replace_runtime_config'):
             for key in RUNTIME_CONFIG_FIELDS:
@@ -376,13 +408,21 @@ class DesktopService:
         if params.get("clear_api_key"):
             candidate["api_key"] = ""
         self._validate_config(candidate)
-        if candidate.get("api_key"):
-            self._secrets.add(candidate["api_key"])
+        interfaces = candidate.get("interfaces", {})
+        web = interfaces.get("web", {})
+        image_env = interfaces.get("image_generation", {}).get("bearer_token_env")
+        self._secrets.update(s for s in (
+            candidate.get("api_key"), web.get("deepseek_api_key"), os.environ.get("DEEPSEEK_API_KEY"),
+            os.environ.get(image_env) if image_env else None,
+        ) if s)
         previous = self.config
         self.config = candidate
         try:
             if self.agent:
-                await self._replace_agent(self.agent.to_snapshot(), output_dir=self.store.output_dir)
+                old_agent = self.agent
+                await self._replace_agent(old_agent.to_snapshot(), output_dir=self.store.output_dir)
+                self.agent.last_input_tokens_estimate = old_agent.last_input_tokens_estimate
+                self.agent.last_input_token_breakdown = old_agent.last_input_token_breakdown
                 self._attach_change_store()
         except Exception:
             self.config = previous
@@ -395,7 +435,8 @@ class DesktopService:
             raise ValueError("请先选择工作区。")
         session_id = uuid.uuid4().hex
         store = SessionStore(str(self._session_path(session_id)), cwd=self.cwd)
-        await self._replace_agent(snapshot, close_previous=close_previous, output_dir=store.output_dir)
+        await self._replace_agent(snapshot, close_previous=close_previous, output_dir=store.output_dir,
+                                  session_id=session_id)
         self.session_id = session_id
         self.store = store
         self.transcript = copy.deepcopy(transcript or [])
@@ -469,7 +510,7 @@ class DesktopService:
         path = self._session_path(session_id)
         store = SessionStore(str(path), cwd=self.cwd)
         data = store.load()
-        if data.get("desktop", {}).get("cwd") != self.cwd:
+        if data.get("desktop", {}).get("cwd") != self.workspace_key:
             raise ValueError("该会话不属于当前工作区。")
         meta = data["desktop"]
         transcript = meta.get("transcript", [])
@@ -480,7 +521,8 @@ class DesktopService:
             raise ValueError("会话显示记录损坏；原文件仍保留在本机。")
         recovery = self._unresolved_intents(session_id, snapshot=data)
         inputs = self._load_inputs(meta)
-        await self._replace_agent(data, close_previous=close_previous, output_dir=store.output_dir)
+        await self._replace_agent(data, close_previous=close_previous, output_dir=store.output_dir,
+                                  session_id=session_id)
         self.store = store
         self.session_id = session_id
         self.title = meta.get("title", "恢复的会话")
@@ -593,7 +635,7 @@ class DesktopService:
         store = SessionStore(str(path), cwd=self.cwd)
         snapshot = store.load()
         meta = snapshot.get("desktop", {})
-        if meta.get("cwd") != self.cwd:
+        if meta.get("cwd") != self.workspace_key:
             raise ValueError("该会话不属于当前工作区。")
         snapshot["desktop"] = {**meta, **changes}
         store.save(self._clean(snapshot), history=False)
@@ -845,7 +887,7 @@ class DesktopService:
             items = self._durable_inputs
         else:
             snapshot = SessionStore(str(self._session_path(identifier)), cwd=self.cwd).load()
-            if snapshot.get("desktop", {}).get("cwd") != self.cwd:
+            if snapshot.get("desktop", {}).get("cwd") != self.workspace_key:
                 raise ValueError("回执不属于当前工作区。")
             items = self._load_inputs(snapshot.get("desktop", {}))
         item = self._find_input(params.get("command_id"), items)
@@ -926,6 +968,8 @@ class DesktopService:
             initial_config = params.get("config", {})
             if not isinstance(initial_config, dict):
                 raise ValueError("配置须为对象。")
+            if set(initial_config) - DEFAULT_CONFIG.keys() - set(RUNTIME_CONFIG_FIELDS):
+                raise ValueError("桌面配置中存在不支持的字段。")
             candidate = {**DEFAULT_CONFIG, **{k: v for k, v in initial_config.items()
                                             if k in DEFAULT_CONFIG or k in RUNTIME_CONFIG_FIELDS}}
             self._validate_config(candidate)
@@ -937,6 +981,29 @@ class DesktopService:
             raise ValueError("请先初始化服务。")
         if method == "get_state":
             return self.state()
+        if method in ("memory_backup", "memory_restore", "memory_share_preview",
+                      "memory_share", "memory_cache", "memory_fact", "memory_access"):
+            from .memory_actions import dispatch_memory
+            return await dispatch_memory(self, method, params)
+        if method in ("memory_list", "memory_read", "memory_update"):
+            self._require_input_target(params.get("session_id"), archived_allowed=True)
+            agent = self.agent
+            if method == "memory_update":
+                self._require_idle()
+                self._workspace_mutating = True
+                try:
+                    await asyncio.to_thread(agent.memory.update, self.session_id, params.get("ref"),
+                                            params.get("revision"), params.get("action"), params.get("text", ""))
+                    return {"ok": True}
+                finally:
+                    self._workspace_mutating = False
+            if method == "memory_list":
+                items = await asyncio.to_thread(agent.memory.catalog, params.get("query", ""))
+                result = {"items": items, "refs": agent.message_stats()["memory_refs"]}
+            else:
+                result = await asyncio.to_thread(agent.memory.inspect, params.get("ref"), params.get("offset", 0))
+            self._require_input_target(params.get("session_id"), archived_allowed=True)
+            return self._clean(result)
         if method in ('runtime_catalog', 'read_catalog_skill'):
             if not self.agent:
                 raise ValueError('请先选择工作区。')
@@ -1126,7 +1193,7 @@ class DesktopService:
             await self.agent.close()
 
 
-async def serve():
+async def serve(*, secrets=()):
     # Keep the wire on the original stream; legacy diagnostics belong on stderr.
     wire = sys.stdout
     sys.stdout = sys.stderr
@@ -1135,7 +1202,7 @@ async def serve():
         wire.write(json.dumps(payload, ensure_ascii=False) + "\n")
         wire.flush()
 
-    service = DesktopService(lambda event: write({"event": event}))
+    service = DesktopService(lambda event: write({"event": event}), secrets=secrets)
     try:
         while not service._shutdown:
             line = await asyncio.to_thread(sys.stdin.readline)
@@ -1162,7 +1229,7 @@ def main():
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
-    asyncio.run(serve())
+    asyncio.run(serve(secrets=load_portable_keys(desktop=True)))
 
 
 if __name__ == "__main__":

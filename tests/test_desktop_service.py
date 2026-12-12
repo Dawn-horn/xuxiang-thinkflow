@@ -82,6 +82,8 @@ class FakeAgent:
         self.outputs = OutputStore()
         self.output_secrets = set()
         self.usage = SessionUsage(label="desktop-test")
+        self.last_input_tokens_estimate = 0
+        self.last_input_token_breakdown = {}
         self.last_error = ""
         self.closed = False
         self.compactions = 0
@@ -115,7 +117,8 @@ class FakeAgent:
 
     def message_stats(self):
         return {"messages": len(self.messages), "chars": sum(len(m.get("content", "")) for m in self.messages),
-                "compactions": self.compactions}
+                "compactions": self.compactions, "last_input_tokens_estimate": self.last_input_tokens_estimate,
+                "last_input_token_breakdown": self.last_input_token_breakdown}
 
     def compact(self, force=False):
         self.compactions += bool(force)
@@ -243,6 +246,19 @@ class DesktopServiceTests(unittest.IsolatedAsyncioTestCase):
         for params in ([], "", 0, False, ["bad"], "bad"):
             with self.subTest(params=params), self.assertRaises(ValueError):
                 await self.service.dispatch("get_state", params)
+
+    async def test_configuring_compaction_preserves_current_context_measurements(self):
+        ready = await self.ready()
+        agent = self.service.agent
+        expected = {"system": 60, "memory": 10, "conversation": 30}
+        agent.last_input_tokens_estimate = sum(expected.values())
+        agent.last_input_token_breakdown = expected
+
+        state = await self.service.dispatch("configure", {"compaction": {"max_input_tokens": 8000}})
+        self.assertEqual(state["session_id"], ready["session_id"])
+        self.assertIsNot(self.service.agent, agent)
+        self.assertEqual(state["context"]["last_input_tokens_estimate"], 100)
+        self.assertEqual(state["context"]["last_input_token_breakdown"], expected)
 
     async def test_config_validation_is_atomic_and_key_stays_private(self):
         key = "TEST_ONLY_SECRET_NEVER_REAL"
