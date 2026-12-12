@@ -3,7 +3,9 @@
   "version": "0.11.1",
   "description": "Xuxiang / ThinkFlow streaming execution agent harness.",
   "author": "沐雪清泽",
-  "contributors": ["Dawn-horn"],
+  "contributors": [
+    "Dawn-horn"
+  ],
   "license": "MIT",
   "bin": {
     "thinkflow": "bin/thinkflow.js",
@@ -31,6 +33,7 @@
   "scripts": {
     "postinstall": "node scripts/npm-postinstall.js",
     "test": "python tests/run_all.py",
+    "test:sandbox": "python -B tests/run_all.py --sandbox",
     "desktop": "npm --prefix desktop start",
     "desktop:build": "node desktop/build.cjs"
   },

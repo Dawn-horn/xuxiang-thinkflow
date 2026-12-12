@@ -14,7 +14,9 @@ from unittest.mock import patch
 
 import httpx
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+ROOT = Path(__file__).resolve().parents[2]
+if __name__ == "__main__":
+    sys.path.insert(0, str(ROOT))
 
 from src.memory_sediment import SedimentObserver, get_entry, iter_archive, iter_entries, memory_directory, workspace_id
 from src.runtime import create_agent
@@ -25,7 +27,8 @@ class SedimentAcceptanceTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         root = Path(self.enterContext(tempfile.TemporaryDirectory(prefix="thinkflow-sediment-")))
         self.home_dir = root / "home"
-        self.enterContext(patch.dict(os.environ, {"THINKFLOW_HOME": str(self.home_dir)}))
+        self.enterContext(patch.dict(os.environ, {"THINKFLOW_HOME": str(self.home_dir),
+                                                  "THINKFLOW_PORTABLE_ROOT": ""}))
         self.workspace = root / "work"
         self.workspace.mkdir()
         self.log_dir = self.home_dir / "memory"
@@ -357,7 +360,7 @@ asyncio.run(complete())
 '''
         result = await asyncio.to_thread(
             subprocess.run, [sys.executable, "-B", "-c", resume, str(store.path), str(self.workspace)],
-            cwd=Path(__file__).resolve().parents[1], capture_output=True, text=True, timeout=20,
+            cwd=ROOT, capture_output=True, text=True, timeout=20,
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         entry, = iter_archive(self.workspace, agent.config.memory)

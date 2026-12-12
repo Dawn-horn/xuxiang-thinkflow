@@ -62,6 +62,3 @@ bench/agent_comparison_20260704/reports_*/metrics.json
 /demo-workspace/
 /workspace/
 /desktop/temp-memory-*/
-/sandbox-tests/runtime/
-/sandbox-tests/runtime-sediment/
-/sandbox-tests/captures/

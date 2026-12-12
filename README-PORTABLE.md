@@ -146,8 +146,7 @@ npm --prefix desktop ci
 ## 验收
 
 ```powershell
-python sandbox-tests/test_memory_injection.py
-python sandbox-tests/test_sediment.py
+python -B tests/run_all.py --sandbox
 npm --prefix desktop test
 ```
 
