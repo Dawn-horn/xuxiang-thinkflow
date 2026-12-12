@@ -101,5 +101,22 @@
     "max_run_turns": 40,
     "max_run_seconds": 1800,
     "native_tools": [],
-    "disabled_native_tools": []
+    "disabled_native_tools": [],
+    "memory": {
+        "enabled": true,
+        "temporary": false,
+        "conversations": false,
+        "facts": false,
+        "failures": false,
+        "semantic": false,
+        "time_context": false,
+        "cache_compare": false,
+        "cache_layout": "prefix",
+        "every_turn": true,
+        "max_chars": 6000,
+        "recall_chars": 800,
+        "files": [],
+        "auto_sediment": true,
+        "sediment_dir": ""
+    }
 }

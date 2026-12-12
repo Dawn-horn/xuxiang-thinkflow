@@ -358,7 +358,8 @@ class SDKPersistenceTests(unittest.IsolatedAsyncioTestCase):
     async def test_binding_switch_new_and_unknown_replay(self):
         with tempfile.TemporaryDirectory(prefix="thinkflow-sdk-session-") as temp:
             root = Path(temp)
-            config = {"context": {"enabled": False}, "security": {"profile": "open"}}
+            config = {"context": {"enabled": False}, "security": {"profile": "open"},
+                      "memory": {"enabled": False}}
             first = SessionStore(str(root / "first.json"), cwd=temp)
             second = SessionStore(str(root / "second.json"), cwd=temp)
             events = []

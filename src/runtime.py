@@ -12,6 +12,7 @@ from .provider import ProviderConfig, ProviderProfileConfig
 from .runtime_context import build_context_prompt
 from .security import SecurityPolicy, normalize_security_profile
 from .skills import SkillConfig
+from .memory_inject import MemoryConfig
 
 
 def resolve_system_prompt(
@@ -235,6 +236,7 @@ def build_agent_config(config: dict, system_prompt: str | None = None, cwd: str 
         compaction=CompactionConfig.from_config(config),
         interfaces=InterfaceConfig.from_config(config),
         skills=SkillConfig.from_config(config),
+        memory=MemoryConfig.from_config(config),
         allow_legacy_tool_tags=bool((config.get("tool_protocol", {}) or {}).get("allow_legacy_tags", False)),
         max_retries=int(config.get("max_retries", 2)),
         retry_backoff_seconds=float(config.get("retry_backoff_seconds", 1.0)),
@@ -279,6 +281,7 @@ def effective_config(config: dict, cwd: str = None) -> dict:
     result['security'] = {**asdict(runtime.security),
                           'profile': normalize_security_profile((config.get('security') or {}).get('profile', 'balanced'))}
     result['compaction'] = asdict(runtime.compaction)
+    result['memory'] = asdict(runtime.memory)
     result['interfaces'] = {**asdict(runtime.interfaces), 'skills': asdict(runtime.skills)}
     result['tool_protocol'] = {'allow_legacy_tags': runtime.allow_legacy_tool_tags,
                                'require_final_response': runtime.require_final_response}

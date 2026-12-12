@@ -38,10 +38,13 @@ from .prompts import build_protocol_prompt
 from .task_plan import PLAN_SCHEMA, validate_plan
 from .security import SecurityPolicy
 from .compaction import CompactionConfig, CompactionStats, compact_messages, estimate_message_chars
-from .context_budget import estimate_message_tokens, estimate_request_tokens
+from .context_budget import estimate_message_tokens, estimate_request_tokens, estimate_text_tokens
 from .text_filter import MarkdownFenceCommandGate, SafeTextStreamFilter, strip_command_blocks
 from .interfaces import ExternalInterfaces, InterfaceConfig
 from .skills import SkillConfig, SkillManager
+from .memory_inject import MemoryConfig, MemoryStore
+from . import memory_tools
+from .memory_sediment import SedimentObserver
 from .plugins import load_plugins
 from .delivery import DeliveryChecks, package_projects, verify_delivery
 from .feedback import project_read_results, with_observation
@@ -134,6 +137,7 @@ class AgentConfig:
     compaction: CompactionConfig = field(default_factory=CompactionConfig)
     interfaces: InterfaceConfig = field(default_factory=InterfaceConfig)
     skills: SkillConfig = field(default_factory=SkillConfig)
+    memory: MemoryConfig = field(default_factory=MemoryConfig)
     allow_legacy_tool_tags: bool = False
     max_retries: int = 2
     retry_backoff_seconds: float = 1.0
@@ -303,6 +307,7 @@ class AgentLoop:
         self.approval_handler = approval_handler
         self.steering_source = steering_source
         self._run_active = False
+        self._pending_summary = None
         self._last_turn_failed = False
         self._replayed_unknown_effect = False
         self.stopped_reason = ""
@@ -316,6 +321,8 @@ class AgentLoop:
         )
         self.set_output_secrets([config.provider.api_key, *(p.api_key for p in config.provider.provider_profiles)])
         self.interfaces = ExternalInterfaces(config.interfaces, cwd=config.cwd, executor=self.executor)
+        self.memory = MemoryStore(config.memory, cwd=config.cwd, redact=lambda text:
+                                  self.executor.security.redact_text(self.executor.redact_output(text)))
         self.skill_manager = SkillManager(config.cwd, config.skills, plugin_roots=[
             (str(plugin.directory / "skills"), f"plugin:{plugin.name}") for plugin in self.plugins
         ])
@@ -334,7 +341,8 @@ class AgentLoop:
         def check_receipt(tool):
             return self.tool_registry.flow(tool) == TOOL_FLOW_DELAYED
 
-        tags = dict(allow_legacy_tags=config.allow_legacy_tool_tags, plugin_tools=self.plugin_tool_names)
+        self._text_extensions = self.plugin_tool_names + (("remember",) if memory_tools.kinds(config.memory) else ())
+        tags = dict(allow_legacy_tags=config.allow_legacy_tool_tags, plugin_tools=self._text_extensions)
         self.view = RuntimeView(self.events, **tags)
         self.parser = StreamingParser(**tags, check_receipt=check_receipt)
         self.text_parser = StreamingParser(**tags, check_receipt=check_receipt)
@@ -354,6 +362,7 @@ class AgentLoop:
 
         # HTTP 客户端
         self.session_id = uuid.uuid4().hex
+        self.desktop_session_id = ""
         self.client = self._new_http_client()
 
         self.messages: list[dict] = []
@@ -368,18 +377,31 @@ class AgentLoop:
         self.compaction_count = 0
         self.last_compaction: Optional[CompactionStats] = None
         self.last_input_tokens_estimate = 0
+        self.last_input_token_breakdown: dict[str, int] = {}
         self.last_error: str = ""
+        self._sediment = None
+        if config.memory.active and (config.memory.auto_sediment or config.memory.conversations or config.memory.failures):
+            self._sediment = SedimentObserver(self)
+            self.events.observers.append(self._sediment)
+
+    @property
+    def memory_session_id(self):
+        # A desktop branch has its own journal even if it inherited the provider session.
+        return self.desktop_session_id or self.session_id
 
     def bind_output_store(self, directory):
         self.outputs.bind(directory)
 
     def set_output_secrets(self, secrets):
         self.executor.output_secrets.update(key for key in secrets if key)
+        if hasattr(self, "memory"):
+            self.memory._facts_key = self.memory._history_key = None
 
     def reset_session(self):
         if self._run_active:
             raise RuntimeError("Cannot reset a running session")
         self.messages.clear()
+        self.memory.set_access(dict(use=True, contribute=True))
         self.conversation = ConversationContext()
         self.context.reset()
         self.outputs.clear()
@@ -400,9 +422,12 @@ class AgentLoop:
         self.compaction_count = 0
         self.last_compaction = None
         self.last_input_tokens_estimate = 0
+        self.last_input_token_breakdown = {}
         self.last_error = self.stopped_reason = ""
         self._last_turn_failed = self._replayed_unknown_effect = False
         self.session_id = uuid.uuid4().hex
+        if self._sediment:
+            self._sediment.restore()
         self.refresh_provider_client()
 
     def mark_text_tool_start(self, _command: Command):
@@ -669,6 +694,13 @@ class AgentLoop:
             description='保存多步骤任务的计划与验收条件。完成项必须引用成功工具回执id；仅代表模型标记，用户仍可核验。简单任务不必调用。',
             parameters=PLAN_SCHEMA,
         ), self._update_plan_tool)
+        if memory_tools.kinds(self.config.memory):
+            if registry.has("remember"):
+                raise ValueError("remember 已用于项目记忆，请更改自定义工具名。")
+            registry.register(ToolSpec(
+                name="remember", kind=TOOL_KIND_STATE, flow=TOOL_FLOW_DELAYED,
+                description=memory_tools.guidance(self.config.memory), parameters=memory_tools.schema(self.config.memory),
+            ), self._remember_tool)
         def tool_catalog():
             optional = sorted(f'{schema["name"]}: {schema["description"]}'
                               for schema in registry.schemas(names=self._available_native_tools() - CORE_NATIVE_TOOLS))
@@ -689,9 +721,18 @@ class AgentLoop:
                                   self.interfaces.custom_tool_handler(tool))
         return registry
 
+    async def _remember_tool(self, tool_input: dict) -> str:
+        return memory_tools.write_note(self, tool_input)
+
     async def _recall_tool(self, tool_input: dict) -> str:
         ref = tool_input['ref']
-        target = self.context if isinstance(ref, str) and ref.startswith('receipt:') else self.conversation
+        target = self.conversation
+        if isinstance(ref, str) and ref.startswith('memory:'):
+            if not self.memory.use:
+                raise ValueError("本会话已关闭模型记忆读取。")
+            target = self.memory
+        elif isinstance(ref, str) and ref.startswith('receipt:'):
+            target = self.context
         return target.recall(ref, tool_input.get('offset', 0), tool_input.get('limit', 8000),
                              query=tool_input.get('query'))
 
@@ -811,6 +852,10 @@ class AgentLoop:
         """
         names = self._enabled_native_tool_names()
         protocol = build_protocol_prompt(names)
+        if self.config.memory.active and self.memory.use:
+            protocol += '\n查项目旧事可用 tf-recall ref="memory:search" query="关键词"，按返回引用回查来源。'
+        if self.memory.contribute and memory_tools.kinds(self.config.memory) and "remember" not in names:
+            protocol += "\n" + memory_tools.guidance(self.config.memory)
         if self.plugin_tool_names and 'load_tools' not in names:
             text_only = self._available_native_tools().intersection(self.plugin_tool_names) - names
             if text_only:
@@ -862,10 +907,15 @@ class AgentLoop:
             return [*self.messages, {'role': 'user', 'content': '', '_thinkflow_runtime': delta}]
         return [*self.messages[:-1], {**self.messages[-1], '_thinkflow_runtime': delta}]
 
-    def _projected_history(self, *, report: bool = True) -> list[dict]:
+    def _projected_history(self, *, report: bool = True, memory_refs=None, notes=None) -> list[dict]:
         complete_reads = {record.id: record.output_chars for record in self.context.records
                           if record.tool == 'read' and record.status == 'success' and not record.truncated}
         history = self._attachment_view(self._messages_with_current_runtime())
+        # Only retained content can be a target of exact-read deduplication.
+        history, summaries = self.memory.summarize_history(history, self.conversation,
+                                                          memory_refs if memory_refs is not None else [])
+        if notes is not None:
+            notes.append(summaries)
         request_messages = project_read_results(history, complete_reads)
         replaced = [(original, projected) for original, projected in zip(history, request_messages)
                     if original is not projected]
@@ -884,15 +934,36 @@ class AgentLoop:
         status = message.pop('_thinkflow_runtime')
         return with_observation([message], status if isinstance(status, str) else _runtime_text(status))
 
-    def _messages_with_runtime_status(self) -> list[dict]:
-        return [item for message in self._projected_history() for item in self._attach_saved_runtime(message)]
+    def _messages_with_runtime_status(self, history: list[dict] | None = None) -> list[dict]:
+        if history is None:
+            history = self._projected_history()
+        return [item for message in history for item in self._attach_saved_runtime(message)]
 
-    def build_request_body(self, system: str, *, delivered_reads: set[str] | None = None) -> dict:
+    def build_request_body(
+        self, system: str, *, delivered_reads: set[str] | None = None,
+        input_breakdown: dict[str, int] | None = None,
+        memory_refs: list[str] | None = None,
+    ) -> dict:
         """Build the provider request body."""
         p = self.config.provider
-        request_messages = project_messages(self._messages_with_runtime_status(), p.format,
+        # Attachment and read projections preserve the post-compaction positions.
+        # Anchor history here, before runtime expansion and protocol conversion
+        # can split, merge or remove messages around the original user input.
+        refs, notes = [], []
+        projected = self._projected_history(memory_refs=refs, notes=notes)
+        current = self.conversation.requests[-1] if self.conversation.requests else None
+        request_index = next((i for i, ref in self.conversation.request_positions.items()
+                              if current and ref == current["ref"]), None)
+        projected, memory, history = self.memory.project(
+            projected, self.memory_session_id, current, refs, request_index=request_index)
+        request_messages = project_messages(self._messages_with_runtime_status(projected), p.format,
                                             anthropic_source=self._anthropic_thinking_source(),
                                             delivered_reads=delivered_reads)
+        if memory_refs is not None:
+            memory_refs[:] = refs
+        if input_breakdown is not None:
+            input_breakdown["memory"] = (estimate_text_tokens(memory) + estimate_text_tokens(history)
+                                         + sum(estimate_text_tokens(note) for note in notes))
 
         if p.format == "anthropic":
             body = {
@@ -968,7 +1039,10 @@ class AgentLoop:
 
     def _available_native_tools(self) -> set[str]:
         p = self.config.provider
-        return self.tool_registry.available_names(allow=p.native_tools, deny=p.disabled_native_tools)
+        names = self.tool_registry.available_names(allow=p.native_tools, deny=p.disabled_native_tools)
+        if memory_tools.kinds(self.config.memory) and not self.memory.contribute:
+            names.discard("remember")
+        return names
 
     def _enabled_native_tool_names(self) -> set[str]:
         p = self.config.provider
@@ -979,6 +1053,8 @@ class AgentLoop:
         if p.native_tools:
             return available
         names = set(CORE_NATIVE_TOOLS)
+        if memory_tools.kinds(self.config.memory):
+            names.add("remember")
         names.update(self.additional_native_tools)
         if self.native_write_fallback:
             names.update({"write", "append", "edit", "mkdir", "touch", "copy"})
@@ -995,6 +1071,14 @@ class AgentLoop:
         if names == set():
             return []
         return self.tool_registry.anthropic_tools(names=names)
+
+    def _stamp_request(self):
+        if self.memory.use and self.config.memory.active and self.config.memory.time_context:
+            items = self.conversation.requests
+            now = time.time()
+            items[-1]["received_at"] = now
+            if len(items) > 1 and "received_at" in items[-2] and now >= items[-2]["received_at"]:
+                items[-1]["gap_seconds"] = int(now - items[-2]["received_at"])
 
     async def run(self, user_input: str, *, user_request: Optional[str] = None, attachment_paths=(),
                   check_completion: Callable[[], str | None] | None = None):
@@ -1023,6 +1107,7 @@ class AgentLoop:
             self.conversation.record_request(len(self.messages),
                                              user_input if user_request is None else user_request,
                                              user_input, attachment_paths=attachment_paths)
+            self._stamp_request()
             self.messages.append({"role": "user", "content": user_input})
             while self.config.max_run_turns is None or turns < max(1, self.config.max_run_turns):
                 remaining = None if deadline is None else deadline - time.monotonic()
@@ -1059,6 +1144,7 @@ class AgentLoop:
                             text = item['prompt']
                             self.conversation.record_request(len(self.messages), item.get('user_request', text),
                                                              text, continuation=True, attachment_paths=item.get('attachment_paths', ()))
+                            self._stamp_request()
                             self.messages.append({'role': 'user', 'content': text})
                         self.events.emit('steering_applied', messages=incoming)
                         should_continue = True
@@ -1101,6 +1187,8 @@ class AgentLoop:
                 self.view.render_error(self.last_error)
             if self._delivered_answer and self.stopped_reason == 'completed' and not self.last_error:
                 self.conversation.finish_attachments()
+                if not self._last_turn_failed:
+                    memory_tools.commit_summary(self)
             self.compact(force=False)
         except asyncio.CancelledError:
             cancelled = True
@@ -1112,6 +1200,7 @@ class AgentLoop:
             raise
         finally:
             self._run_active = False
+            self._pending_summary = None
             self.usage.finish_run()
             self.events.emit("run_finished", cancelled=cancelled, error=self.last_error,
                              stopped_reason=self.stopped_reason, turns=turns)
@@ -1157,6 +1246,8 @@ class AgentLoop:
             "chars": estimate_message_chars(self.messages),
             "compactions": self.compaction_count,
             "last_input_tokens_estimate": self.last_input_tokens_estimate,
+            "last_input_token_breakdown": self.last_input_token_breakdown,
+            "memory_refs": list(self.usage.turns[-1].memory_refs) if self.usage.turns else [],
         }
 
     async def _run_one_turn(self) -> bool:
@@ -1166,12 +1257,17 @@ class AgentLoop:
         self._replayed_unknown_effect = False
         self.events.turn = self._turn_count + 1
         self.events.emit("turn_started")
+        finished = False
         try:
-            return await self._run_one_turn_impl(recovering)
+            should_continue = await self._run_one_turn_impl(recovering)
+            finished = True
+            return should_continue
         finally:
             self.usage.turns[-1].end_time = time.time()
+            if self._last_turn_failed or not finished:
+                self._pending_summary = None
             self.events.emit("turn_finished", error=self.last_error,
-                             failed=self._last_turn_failed)
+                             failed=self._last_turn_failed or not finished)
 
     async def _run_one_turn_impl(self, recovering: bool) -> bool:
         """运行一轮。"""
@@ -1195,7 +1291,9 @@ class AgentLoop:
         delivered_reads = set() if self.executor._pending_reads else None
         request_format = self.config.provider.format
         anthropic_source = self._anthropic_thinking_source()
-        body = self.build_request_body(system, delivered_reads=delivered_reads)
+        breakdown: dict[str, int] = {}
+        body = self.build_request_body(system, delivered_reads=delivered_reads, input_breakdown=breakdown,
+                                       memory_refs=turn_usage.memory_refs)
         input_estimate = estimate_request_tokens(body)
         budget = self.config.compaction.max_input_tokens
         if self.config.compaction.enabled and budget > 0 and input_estimate > budget:
@@ -1209,7 +1307,8 @@ class AgentLoop:
                 system = self.build_system_prompt()
                 if delivered_reads is not None:
                     delivered_reads.clear()
-                body = self.build_request_body(system, delivered_reads=delivered_reads)
+                body = self.build_request_body(system, delivered_reads=delivered_reads, input_breakdown=breakdown,
+                                               memory_refs=turn_usage.memory_refs)
                 turn_usage.abort_reason = "context_compacted"
             after_estimate = estimate_request_tokens(body)
             self.events.emit('context_budget', before_tokens_estimate=input_estimate,
@@ -1217,6 +1316,14 @@ class AgentLoop:
                              changed=budget_stats.changed)
             input_estimate = after_estimate
         self.last_input_tokens_estimate = input_estimate
+        breakdown["system"] = estimate_text_tokens(system)
+        breakdown["conversation"] = input_estimate - breakdown["system"] - breakdown["memory"]
+        self.last_input_token_breakdown = breakdown
+        if self.config.memory.active and self.config.memory.cache_compare and breakdown["memory"]:
+            p = self.config.provider
+            endpoint = hashlib.sha256((p.base_url + self.get_request_path()).encode()).hexdigest()[:10]
+            turn_usage.cache_group = {"provider": (p.profile_name or p.format) + " · " + endpoint,
+                                      "model": p.model, "layout": self.config.memory.cache_layout}
         self.messages = self._messages_with_current_runtime()
         record_start_index = len(self.context.records)
         path = self.get_request_path()
@@ -1257,12 +1364,12 @@ class AgentLoop:
         self.text_filter.reset(dsml_examples=dsml is not None)
         self.text_command_gate.reset(dsml_examples=dsml is not None)
         thinking_command_gate = MarkdownFenceCommandGate(self.config.allow_legacy_tool_tags,
-                                                        plugin_tools=self.plugin_tool_names, dsml_examples=dsml is not None)
+                                                        plugin_tools=self._text_extensions, dsml_examples=dsml is not None)
         text_after_native: list[Command] = []
 
         def visible_history(text):
             return strip_command_blocks(text, allow_legacy_tags=self.config.allow_legacy_tool_tags,
-                                        plugin_tools=self.plugin_tool_names, dsml_examples=dsml is not None)
+                                        plugin_tools=self._text_extensions, dsml_examples=dsml is not None)
 
         async def dispatch_parsed(commands, errors, channel):
             nonlocal commands_this_turn, abort_reason, parser_error_message, text_before_delivery, assistant_text
@@ -1276,7 +1383,7 @@ class AgentLoop:
                 if dispatched and self.config.require_final_response:
                     # Updating the plan can follow an answer or a question for the user.
                     for index in reversed(range(dispatched)):
-                        if commands[index].tool != 'update_plan':
+                        if commands[index].tool not in ('update_plan', 'remember'):
                             text_before_delivery = (len(assistant_text) if channel == 'thinking'
                                                     else self.text_command_gate.command_ends[index])
                             break
@@ -1693,7 +1800,7 @@ class AgentLoop:
     @staticmethod
     def _completed_effects(records: list) -> set[str]:
         return {r.content_hash for r in records
-                if r.status == 'success' and r.flow == TOOL_FLOW_DELAYED and r.tool != 'update_plan'}
+                if r.status == 'success' and r.flow == TOOL_FLOW_DELAYED and r.tool not in ('update_plan', 'remember')}
 
     def _continue_open_plan(self, records: list) -> bool:
         # Only plans adopted by this user request participate in continuation.
@@ -2146,7 +2253,8 @@ class AgentLoop:
             "content_bytes": len((command.content or "").encode("utf-8")),
         }
         if result is not None:
-            payload.update(success=result.success, error=result.error,
+            payload.update(success=result.success, error=result.error, exit_code=result.exit_code,
+                           timed_out=result.timed_out,
                            status=result.status_str, bytes_written=result.bytes_written,
                            change_id=getattr(result, 'change_id', ''))
         if tool_input is not None:
@@ -2229,6 +2337,8 @@ class AgentLoop:
         self.view.render_command_start(command.tool, command.id, path_info, need_result=command.need_result)
         self._tool_event("tool_started", command, "text")
         try:
+            if asyncio.current_task().cancelling():
+                await asyncio.sleep(0)  # Deliver cancellation requested by the intent sink before side effects.
             result = await self._execute_builtin(command)
         except asyncio.CancelledError as exc:
             result = (exc.result if isinstance(exc, ExecutionCancelled) else
@@ -2440,13 +2550,22 @@ class AgentLoop:
         self._remember_command(command.id, fingerprint)
         self._tool_event("tool_started", command, "native", tool_input=tool_input)
         try:
+            if asyncio.current_task().cancelling():
+                await asyncio.sleep(0)
             read_only_denial = (
                 self.config.security.read_only and
                 self.tool_registry.kind(tool_name) in (TOOL_KIND_OUTPUT, TOOL_KIND_EXEC, TOOL_KIND_GENERATE)
             )
             protocol_error = self._native_protocol_error(tool_name)
+            provider = self.config.provider
             if tool_name in self.plugin_tool_names and tool_name not in self._enabled_native_tool_names():
                 protocol_error = f"Plugin tool is unavailable on the current native channel: {tool_name}"
+            elif self.tool_registry.has(tool_name) and (
+                    tool_name in provider.disabled_native_tools
+                    or (provider.native_tools and tool_name not in provider.native_tools)):
+                # Enforce explicit lists even when a provider returns an unadvertised call.
+                # Default on-demand schemas are not an execution denylist.
+                protocol_error = f"Native tool is disabled by the current provider profile: {tool_name}"
             error = input_error or protocol_error or (
                 f"read-only permission mode blocks side-effect operation: {tool_name}" if read_only_denial
                 else await self._authorize_tool(command, tool_input)
@@ -2534,7 +2653,7 @@ class AgentLoop:
 
     def to_snapshot(self) -> dict:
         """导出可恢复会话状态。"""
-        return {
+        snapshot = {
             "version": 1,
             "session_id": self.session_id,
             "messages": self.messages,
@@ -2553,6 +2672,11 @@ class AgentLoop:
             "event_sequence": self.events.sequence,
             "usage": self.usage.to_dict(),
         }
+        if self._sediment and (pending := self._sediment.snapshot()):
+            snapshot["pending_memory_decisions"] = pending
+        if not (self.memory.use and self.memory.contribute):
+            snapshot["memory_access"] = self.memory.access()
+        return snapshot
 
     def load_snapshot(self, data: dict):
         """恢复会话状态。"""
@@ -2560,11 +2684,14 @@ class AgentLoop:
         self.text_parser.reset()
         self.executor.restore_read_baselines(data.get('read_baselines', {}))
         self.session_id = data.get('session_id', self.session_id)
+        self.memory.set_access(data.get("memory_access", dict(use=True, contribute=True)))
         self.client.headers.update(self._build_headers())
         self.messages = list(data.get("messages", []))
         self.conversation = ConversationContext.from_dict(data.get('conversation', {}))
         self.outputs.load(data.get('outputs', {}))
         self.task_plan = validate_plan(data.get('task_plan', {'explanation': '', 'steps': []}))
+        if self._sediment:
+            self._sediment.restore(data.get("pending_memory_decisions"))
         self.native_write_fallback = data.get('native_write_fallback') is True
         self.additional_native_tools = set(data.get('additional_native_tools', []))
         self.context = ContextManager.from_dict(data.get("context", {}), output_store=self.outputs,

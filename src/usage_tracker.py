@@ -53,6 +53,8 @@ class TurnUsage:
     non_cached_input_tokens: int | None = None
     raw_usage: dict = field(default_factory=dict)
     input_complete: bool = False
+    memory_refs: list[str] = field(default_factory=list)
+    cache_group: dict = field(default_factory=dict)
 
     @property
     def total_tokens(self) -> int:

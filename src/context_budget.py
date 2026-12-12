@@ -17,6 +17,11 @@ def estimate_message_tokens(message: dict[str, Any]) -> int:
     return _estimate_json_tokens(message)
 
 
+def estimate_text_tokens(text: str) -> int:
+    """Estimate a text component using the request's JSON representation."""
+    return _estimate_json_tokens(text) if text else 0
+
+
 def _estimate_json_tokens(value: Any) -> int:
     size = len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     return (size + 3) // 4

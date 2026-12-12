@@ -25,14 +25,19 @@ RUNTIME_CONFIG_FIELDS = (
     'compaction', 'context', 'interfaces', 'tool_protocol', 'max_read_chars', 'max_retries',
     'retry_backoff_seconds', 'max_auto_continues', 'max_consecutive_failures', 'delivery_verify',
     'auto_verify_runnable_artifacts', 'max_delivery_fix_attempts', 'native_tools', 'disabled_native_tools',
-    'prompt_cache_key', 'anthropic_prompt_cache',
+    'prompt_cache_key', 'anthropic_prompt_cache', 'memory',
+    'disable_system_prompt', 'verbose', 'security', 'models', 'model_preference', 'model_discovery',
 )
 
 
 def validate_runtime_settings(config: dict) -> None:
+    def check_boolean(path, value):
+        if type(value) is not bool:
+            raise ValueError(f'{path} 应为 true 或 false，当前值为 {json.dumps(value, ensure_ascii=False)}')
+
     if 'max_read_chars' in config and type(config['max_read_chars']) is not int:
         raise ValueError('max_read_chars must be an integer')
-    for key in ('compaction', 'context', 'interfaces', 'tool_protocol'):
+    for key in ('compaction', 'context', 'interfaces', 'tool_protocol', 'memory'):
         if key in config and config[key] is not None and not isinstance(config[key], dict):
             raise ValueError(f'{key} must be a configuration object or null')
     plugins = (config.get('interfaces') or {}).get('plugins', [])
@@ -46,8 +51,8 @@ def validate_runtime_settings(config: dict) -> None:
                 raise ValueError(f'{key} must be a tool name or a list of tool names')
     for key in ('enable_native_tools', 'use_builtin_system_prompt', 'disable_system_prompt',
                 'delivery_verify', 'auto_verify_runnable_artifacts', 'stream_options_include_usage', 'verbose'):
-        if key in config and type(config[key]) is not bool:
-            raise ValueError(f'{key} must be boolean')
+        if key in config:
+            check_boolean(key, config[key])
     context = config.get('context') or {}
     files = context.get('files')
     if files is not None and not isinstance(files, str) and not (
@@ -55,10 +60,17 @@ def validate_runtime_settings(config: dict) -> None:
         raise ValueError('context.files must be a path or a list of paths')
     if 'max_chars' in context:
         int(context['max_chars'])
-    for section in ('context', 'compaction'):
+    for section in ('context', 'compaction', 'memory'):
         value = config.get(section) or {}
-        if 'enabled' in value and type(value['enabled']) is not bool:
-            raise ValueError(f'{section}.enabled must be boolean')
+        if 'enabled' in value:
+            check_boolean(f'{section}.enabled', value['enabled'])
+    memory = config.get("memory") or {}
+    for key in ("every_turn", "auto_sediment", "temporary", "conversations", "facts", "semantic",
+                "failures", "time_context", "cache_compare"):
+        if key in memory:
+            check_boolean(f'memory.{key}', memory[key])
+    if memory.get("cache_layout", "prefix") not in ("prefix", "tail"):
+        raise ValueError(f'memory.cache_layout 应为 prefix 或 tail，当前值为 {json.dumps(memory["cache_layout"], ensure_ascii=False)}')
     for key in ('max_input_tokens', 'keep_recent_tokens', 'prior_attachment_chars'):
         value = (config.get('compaction') or {}).get(key, 0)
         if type(value) is not int or value < 0:

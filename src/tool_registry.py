@@ -193,11 +193,11 @@ BUILTIN_TOOL_SPECS = [
     ),
     ToolSpec(
         name="recall",
-        description="按引用读取原始用户要求或已保存工具输出的字符区间。",
+        description="按引用读取原始用户要求、已保存工具输出或记忆来源的字符区间。",
         parameters={
             "type": "object",
             "properties": {
-                "ref": {"type": "string", "minLength": 1, "description": "原文引用，如request:1、request:1:input或receipt:3:stdout"},
+                "ref": {"type": "string", "minLength": 1, "description": "如request:1、request:1:input、receipt:3:stdout、memory:引用，或用memory:search和query检索项目经历"},
                 "offset": {"type": "integer", "minimum": 0, "default": 0},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 200000, "default": 8000},
                 "query": {"type": "string", "minLength": 1,

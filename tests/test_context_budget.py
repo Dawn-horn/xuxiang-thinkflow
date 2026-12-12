@@ -201,6 +201,9 @@ class RequestBudgetTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.root.exists())
 
     async def test_budget_uses_final_request_and_keeps_current_input_without_an_extra_call(self):
+        memory = self.root / 'MEMORY.md'
+        memory.write_text('记忆内容 for the projected input', encoding='utf-8')
+        self.agent.memory.config.files = [str(memory)]
         self.agent.messages = [{'role': 'assistant', 'content': 'older detail ' * 4000},
                                {'role': 'user', 'content': 'previous phase complete'}]
         current = 'Current complete requirement 中文: preserve this exact instruction.'
@@ -212,6 +215,11 @@ class RequestBudgetTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(events), 1)
         self.assertGreater(events[0]['before_tokens_estimate'], events[0]['after_tokens_estimate'])
         self.assertEqual(self.agent.last_input_tokens_estimate, estimate_request_tokens(self.requests[0]))
+        breakdown = self.agent.message_stats()['last_input_token_breakdown']
+        self.assertEqual(sum(breakdown.values()), self.agent.last_input_tokens_estimate)
+        self.assertGreater(breakdown['memory'], 0)
+        self.assertGreater(breakdown['system'], 0)
+        self.assertGreater(breakdown['conversation'], 0)
 
     async def test_projected_read_and_old_usage_do_not_trigger_an_unneeded_compaction(self):
         original = 'retained source\n' * 1800
