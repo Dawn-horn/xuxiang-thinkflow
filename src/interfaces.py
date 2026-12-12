@@ -19,6 +19,14 @@ from .tool_registry import ToolResult
 from .executor import Executor, ExecutionResult
 
 
+def deepseek_environment_key(base_url: str) -> str:
+    """Never forward a machine-wide search credential to a custom endpoint."""
+    endpoint = urllib.parse.urlsplit(base_url)
+    if endpoint.scheme == "https" and endpoint.netloc.lower() in ("api.deepseek.com", "api.deepseek.com:443"):
+        return os.environ.get("DEEPSEEK_API_KEY", "").strip()
+    return ""
+
+
 @dataclass
 class WebInterfaceConfig:
     enabled: bool = True
@@ -27,6 +35,9 @@ class WebInterfaceConfig:
     timeout_seconds: float = 20.0
     max_chars: int = 12000
     search_max_results: int = 6
+    search_provider: str = "auto"          # auto | deepseek | bing
+    deepseek_api_key: str = ""
+    deepseek_base_url: str = "https://api.deepseek.com"
 
     @classmethod
     def from_config(cls, data: dict) -> "WebInterfaceConfig":
@@ -38,6 +49,9 @@ class WebInterfaceConfig:
             timeout_seconds=float(web.get("timeout_seconds", 20.0)),
             max_chars=int(web.get("max_chars", 12000)),
             search_max_results=int(web.get("search_max_results", 6)),
+            search_provider=str(web.get("search_provider", "auto") or "auto"),
+            deepseek_api_key=str(web.get("deepseek_api_key", "") or ""),
+            deepseek_base_url=str(web.get("deepseek_base_url", "https://api.deepseek.com") or "https://api.deepseek.com"),
         )
 
 
@@ -133,6 +147,7 @@ class ExternalInterfaces:
         self.config = config
         self.cwd = os.path.abspath(os.path.expanduser(cwd))
         self.executor = executor if executor is not None else Executor(self.cwd)
+        self.desktop_policy = False
 
     async def web_search(self, tool_input: dict) -> str:
         web = self.config.web
@@ -143,18 +158,28 @@ class ExternalInterfaces:
         if not query:
             return ToolResult.failure("缺少 query")
         max_results = _bounded_int(tool_input.get("max_results"), 1, 10, web.search_max_results)
-        url = "https://lite.duckduckgo.com/lite/?q=" + urllib.parse.quote(query)
 
-        try:
-            text, _ = await self._get_text(url, max_chars=200000, web=web)
-        except Exception as exc:
-            return ToolResult.failure(f"web_search 失败: {exc}")
+        errors: list[str] = []
+        results: list[dict[str, str]] = []
+        for provider in self._search_order(web):
+            try:
+                if provider == "deepseek":
+                    results = await self._search_deepseek(query, max_results, web)
+                elif provider == "bing":
+                    results = await self._search_bing(query, max_results, web)
+                elif provider == "duckduckgo":
+                    results = await self._search_duckduckgo(query, max_results, web)
+            except Exception as exc:
+                errors.append(f"{provider}: {exc}")
+                continue
+            if results:
+                break
 
-        results = _parse_duckduckgo_lite(text, max_results=max_results)
         if not results:
-            return "没有解析到搜索结果。"
+            detail = f"（{'; '.join(errors)}）" if errors else ""
+            return ToolResult.failure(f"web_search 失败: 所有搜索源均无结果{detail}")
 
-        lines = [f"query: {query}", "results:"]
+        lines = [f"query: {query}", f"provider: {provider}", "results:"]
         for index, item in enumerate(results, start=1):
             title = item["title"]
             href = item["url"]
@@ -163,6 +188,54 @@ class ExternalInterfaces:
             if snippet:
                 lines.append(f"   {snippet}")
         return "\n".join(lines)
+
+    def _search_order(self, web: WebInterfaceConfig) -> list[str]:
+        """Return providers to try in order.
+
+        auto prefers the free Bing scrape; DeepSeek (paid per call) is only a
+        fallback when Bing yields nothing.
+        """
+        chosen = (web.search_provider or "auto").strip().lower()
+        if chosen in ("deepseek", "bing", "duckduckgo"):
+            return [chosen]
+        return ["bing", "deepseek", "duckduckgo"]
+
+    async def _search_deepseek(self, query: str, max_results: int, web: WebInterfaceConfig) -> list[dict[str, str]]:
+        key = web.deepseek_api_key.strip()
+        if not key:
+            key = (deepseek_environment_key(web.deepseek_base_url) if self.desktop_policy
+                   else os.environ.get("DEEPSEEK_API_KEY", "").strip())
+        if not key:
+            raise RuntimeError("未配置 DEEPSEEK_API_KEY")
+        url = web.deepseek_base_url.rstrip("/") + "/v1/tools/search"
+        async with httpx.AsyncClient(timeout=httpx.Timeout(web.timeout_seconds, connect=10.0)) as client:
+            response = await client.post(
+                url,
+                json={"query": query, "count": max_results, "need_content": False},
+                headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+            )
+            response.raise_for_status()
+            data = response.json()
+        items = []
+        for row in data.get("results", []) or []:
+            title = str(row.get("title", "") or "").strip()
+            href = str(row.get("url", "") or "").strip()
+            if not title or not href.startswith(("http://", "https://")):
+                continue
+            items.append({"title": title, "url": href, "snippet": str(row.get("snippet", "") or "").strip()})
+            if len(items) >= max_results:
+                break
+        return items
+
+    async def _search_bing(self, query: str, max_results: int, web: WebInterfaceConfig) -> list[dict[str, str]]:
+        url = "https://cn.bing.com/search?q=" + urllib.parse.quote(query)
+        text, _ = await self._get_text(url, max_chars=300000, web=web, user_agent=_BROWSER_UA)
+        return _parse_bing(text, max_results=max_results)
+
+    async def _search_duckduckgo(self, query: str, max_results: int, web: WebInterfaceConfig) -> list[dict[str, str]]:
+        url = "https://lite.duckduckgo.com/lite/?q=" + urllib.parse.quote(query)
+        text, _ = await self._get_text(url, max_chars=200000, web=web)
+        return _parse_duckduckgo_lite(text, max_results=max_results)
 
     async def fetch_url(self, tool_input: dict) -> str:
         web = self.config.web
@@ -203,6 +276,11 @@ class ExternalInterfaces:
             output_path = os.path.abspath(os.path.join(self.cwd, output_path))
         if not image.allow_outside_cwd and not _is_relative_to(output_path, self.cwd):
             return ToolResult.failure(f"image_generate 拒绝写入 cwd 外路径: {output_path}")
+        if self.desktop_policy:
+            try:
+                self.executor.security.check_path(output_path, self.executor.allowed_paths, "write")
+            except PermissionError as error:
+                return ToolResult.failure(str(error))
         os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
         payload = {
@@ -241,13 +319,14 @@ class ExternalInterfaces:
             result.content = f"{tool.name} ok"
         return result
 
-    async def _get_text(self, url: str, *, max_chars: int, web: WebInterfaceConfig) -> tuple[str, bool]:
+    async def _get_text(self, url: str, *, max_chars: int, web: WebInterfaceConfig,
+                        user_agent: str | None = None) -> tuple[str, bool]:
         from . import __version__
 
         async with httpx.AsyncClient(
             follow_redirects=False,
             timeout=httpx.Timeout(web.timeout_seconds, connect=10.0),
-            headers={"user-agent": f"ThinkFlow/{__version__}"},
+            headers={"user-agent": user_agent or f"ThinkFlow/{__version__}"},
         ) as client:
             current_url = url
             for _ in range(6):
@@ -364,6 +443,34 @@ def _is_private_host(host: str) -> bool:
                 return True
         return False
     return ip.is_private or ip.is_loopback or ip.is_link_local
+
+
+_BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+               "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+
+
+def _parse_bing(text: str, *, max_results: int) -> list[dict[str, str]]:
+    """Parse cn.bing.com result blocks (li.b_algo)."""
+    results: list[dict[str, str]] = []
+    blocks = re.split(r'<li[^>]*class="[^"]*b_algo[^"]*"', text, flags=re.I)
+    for block in blocks[1:]:
+        heading = re.search(r'<h2[^>]*>\s*<a[^>]+href="([^"]+)"[^>]*>(.*?)</a>', block, re.I | re.S)
+        if not heading:
+            continue
+        href = html.unescape(heading.group(1)).strip()
+        title = _clean_html(heading.group(2))
+        if not title or not href.startswith(("http://", "https://")):
+            continue
+        snippet = ""
+        para = re.search(r"<p[^>]*>(.*?)</p>", block, re.I | re.S)
+        if para:
+            snippet = _clean_html(para.group(1))
+        if any(item["url"] == href for item in results):
+            continue
+        results.append({"title": title, "url": href, "snippet": snippet})
+        if len(results) >= max_results:
+            break
+    return results
 
 
 def _parse_duckduckgo_lite(text: str, *, max_results: int) -> list[dict[str, str]]:

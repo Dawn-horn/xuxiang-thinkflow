@@ -20,7 +20,7 @@ ENV_DEFAULTS = {
     'provider': ('THINKFLOW_PROVIDER',),
     'active_provider': ('THINKFLOW_ACTIVE_PROVIDER',),
 }
-SECRET_FIELDS = {'api_key', 'password', 'secret', 'token', 'access_token', 'refresh_token', 'authorization'}
+SECRET_FIELDS = {'api_key', 'deepseek_api_key', 'password', 'secret', 'token', 'access_token', 'refresh_token', 'authorization'}
 RUNTIME_CONFIG_FIELDS = (
     'compaction', 'context', 'interfaces', 'tool_protocol', 'max_read_chars', 'max_retries',
     'retry_backoff_seconds', 'max_auto_continues', 'max_consecutive_failures', 'delivery_verify',

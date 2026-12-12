@@ -43,7 +43,10 @@
             "allow_private_hosts": false,
             "timeout_seconds": 20,
             "max_chars": 12000,
-            "search_max_results": 6
+            "search_max_results": 6,
+            "search_provider": "auto",
+            "deepseek_api_key": "",
+            "deepseek_base_url": "https://api.deepseek.com"
         },
         "image_generation": {
             "enabled": false,

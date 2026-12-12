@@ -48,11 +48,20 @@ class InterfaceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(result, f"url: https://example.test/page\n\n{expected}")
 
     async def test_web_search_parses_streamed_response(self):
+        # Pin the provider so the fallback chain does not reuse the mocked client.
+        self.interfaces.config.web.search_provider = "duckduckgo"
         response = httpx.Response(200, text='<a href="https://example.test/docs">Docs</a>')
         client = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: response))
         with patch("src.interfaces.httpx.AsyncClient", return_value=client):
             result = await self.interfaces.web_search({"query": "Docs"})
         self.assertIn("1. Docs\n   https://example.test/docs", result)
+
+    async def test_web_search_provider_order_prefers_bing(self):
+        web = self.interfaces.config.web
+        web.search_provider = "auto"
+        self.assertEqual(self.interfaces._search_order(web), ["bing", "deepseek", "duckduckgo"])
+        web.search_provider = "deepseek"
+        self.assertEqual(self.interfaces._search_order(web), ["deepseek"])
 
     async def test_image_accepts_absolute_output_in_resolved_workspace(self):
         # Simulate a workspace mounted under a second spelling on either OS.
