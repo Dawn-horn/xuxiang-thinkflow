@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        先看 [使用说明](https://github.com/muxueqingze/xuxiang-thinkflow/blob/main/README.md) / [English README](https://github.com/muxueqingze/xuxiang-thinkflow/blob/main/README.en.md) 与 [配置指南](https://github.com/muxueqingze/xuxiang-thinkflow/blob/main/docs/configuration.md)。中文或English均可。
+        先看 [使用说明](https://github.com/Dawn-horn/xuxiang-thinkflow/blob/main/README.md) / [English README](https://github.com/Dawn-horn/xuxiang-thinkflow/blob/main/README.en.md) 与 [配置指南](https://github.com/Dawn-horn/xuxiang-thinkflow/blob/main/docs/user/configuration.md)。中文或 English 均可。
   - type: textarea
     id: question
     attributes:

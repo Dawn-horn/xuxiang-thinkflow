@@ -384,9 +384,9 @@ edit 找不到 old\_text
 
 前端产物截图：
 
-!\[GLM-5.2 / Claude Code 前端产物](assets/agent-benchmark-20260705/glm-claude-code-frontend.png)
+!\[GLM-5.2 / Claude Code 前端产物](../assets/agent-benchmark-20260705/glm-claude-code-frontend.png)
 
-!\[GLM-5.2 / 续想 agent 前端产物](assets/agent-benchmark-20260705/glm-thinkflow-frontend.png)
+!\[GLM-5.2 / 续想 agent 前端产物](../assets/agent-benchmark-20260705/glm-thinkflow-frontend.png)
 
 ### DeepSeek v4 Flash 轮
 
@@ -416,9 +416,9 @@ turn 6: 生成最终完成报告。
 
 前端产物截图：
 
-!\[DeepSeek v4 Flash / Claude Code 前端失败样本](assets/agent-benchmark-20260705/flash-claude-code-frontend.png)
+!\[DeepSeek v4 Flash / Claude Code 前端失败样本](../assets/agent-benchmark-20260705/flash-claude-code-frontend.png)
 
-!\[DeepSeek v4 Flash / 续想 agent 前端产物](assets/agent-benchmark-20260705/flash-thinkflow-frontend.png)
+!\[DeepSeek v4 Flash / 续想 agent 前端产物](../assets/agent-benchmark-20260705/flash-thinkflow-frontend.png)
 
 ### 实验材料
 

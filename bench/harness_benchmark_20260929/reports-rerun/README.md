@@ -2,7 +2,7 @@
 
 ThinkFlow恢复稳定性在本轮改善，整体效率仍未领先。六道原题各两次，三个harness重新运行，共36次，没有用旧对手数据拼接新排名。原轮与16次诊断均保留。
 
-这里“原轮”特指e49b717已改造版本的首次六题测试，**不是原GitHub 0.5.1回归基线**。原项目的前端/小说、20K输出和外层验收反馈没有在这轮复测中重跑；本报告不能证明新核心相对旧核心整体退步或提升。[历史可比性与改造责任核对](../../../docs/benchmark-history-diagnosis.md)补充了具体差异、9/12样本触顶及源码取舍。
+这里“原轮”特指e49b717已改造版本的首次六题测试，**不是原GitHub 0.5.1回归基线**。原项目的前端/小说、20K输出和外层验收反馈没有在这轮复测中重跑；本报告不能证明新核心相对旧核心整体退步或提升。[历史可比性与改造责任核对](../../../docs/archive/benchmarks/benchmark-history-diagnosis.md)补充了具体差异、9/12样本触顶及源码取舍。
 
 | Harness | 产物全过且正常结束 | 最终代码上测试成功有证据 | 平均秒 | 中位秒 | 请求 | 总token |
 |---|---:|---:|---:|---:|---:|---:|
@@ -64,7 +64,7 @@ OpenCode有2条服务商completion_tokens超过请求8192，分别为frame_decod
 - [非执行格式的产物源码](solutions.json)、[ThinkFlow执行回执与工具事件](thinkflow-events.json)
 - [逐样本测试执行证据](verification-evidence.json)
 - [原轮成绩](../reports/summary.md)、[16次恢复诊断](../reports/recovery-summary.md)
-- [本轮接力](../../../docs/benchmark-rerun-20260929.md)、[独立复核](../../../docs/reviews/benchmark-rerun-review.md)
+- [本轮接力](../../../docs/archive/benchmarks/benchmark-rerun-20260929.md)、[独立复核](../../../docs/reviews/benchmark-rerun-review.md)
 
 完整原始工作目录保留在artifacts/benchmark-20260929/formal-recovery-34119c6，不发布凭据、个人配置或完整模型思考。
 

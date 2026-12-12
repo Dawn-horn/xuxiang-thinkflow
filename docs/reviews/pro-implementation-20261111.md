@@ -9,7 +9,7 @@
 | F01 CLI 失败仍退出 0 | 成功 0，HTTP 错误、预算停止、未知副作用 1，用户中断 130 | 真实 CLI 子进程与本地 HTTP；[记录](../evidence/pro-review-20261111/cli.json) |
 | F02 CLI/SDK 只在运行末尾保存 | `SessionStore.bind` 在工具前后保存意图和真实回执，独立于宿主 UI；恢复未知操作不重复执行 | 开放 SSE 流中强杀、恢复、切换、fork、无自动保存；[独立验收](pro-runtime-quality-20261111.md) |
 | F03 切换协议沿用旧消息格式 | 发送时投影 OpenAI/Anthropic 调用与结果，原始历史保持，内部 read 元数据不出网 | 实际 DesktopService 双向切换、压缩及快照恢复；`test_message_projection.py` |
-| F04 冻结附件没有回取入口 | `request:N:input` 返回提交时已有的完整执行输入，`request:N` 仍返回用户原话 | 两次压缩、源文件变化、恢复与 fork；[说明](../attachment-recall-20261111.md) |
+| F04 冻结附件没有回取入口 | `request:N:input` 返回提交时已有的完整执行输入，`request:N` 仍返回用户原话 | 两次压缩、源文件变化、恢复与 fork；[说明](../architecture/attachment-recall-20261111.md) |
 | F05 父进程先退出后子进程遗留 | Windows 先挂入共享 Job 再启动线程；POSIX 以进程组保持所有权 | Windows/WSL 实际子进程、继承管道及关闭管道；[独立验收](pro-process-quality-20261111.md) |
 | F06 请求与用量不完整 | HTTP 尝试、成功响应、逻辑轮分别计数；完整/部分/缺失用量与活动运行时间独立保存 | 重试、空 usage、零用量、Anthropic 分段与旧快照；[桌面实测](../evidence/pro-review-20261111/desktop.json) |
 | F07 配置工具输出永久截断 | custom/image command 共用执行器和完整输出归档，短结果保留原始空白 | 四入口双流各 90,013 字符，退出 0/7；[记录](../evidence/pro-review-20261111/process.json) |

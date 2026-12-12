@@ -32,7 +32,7 @@
 
 ### S4 · P3：长会话保留与导出说明不够准确
 
-- 位置：`src/desktop_service.py:state/export_session`、`desktop/renderer/app.js:render`、`docs/desktop.md`。
+- 位置：`src/desktop_service.py:state/export_session`、`desktop/renderer/app.js:render`、`docs/user/desktop.md`。
 - 发现时 UI 说“导出查看全部”，文档说显示对话和执行账本继续保留。实现为展示最近 120 条消息、每条末尾 32000 字符，账本展示/导出最近 500 条，已反馈 receipt 存储有 4096 条及正文预算；导出总长超过 16,000,000 字符会拒绝。
 - 实测：自有快照注入 34 MiB 文本后仍可恢复、显示有界内容；点击导出得到明确上限提示，后端保持连接，文件未创建。原 R12 的崩溃风险在此路径已避免，但“全部”不宜无条件使用。
 - 建议：写清“展示窗口、持久化对话、账本摘要、单次导出上限”四个不同边界。无需为本版重做分页导出。

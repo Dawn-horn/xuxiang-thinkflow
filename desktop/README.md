@@ -17,9 +17,11 @@ npm start
 
 多个 Python 版本时，启动前可设置 `THINKFLOW_PYTHON` 为所需解释器的完整路径。开发模式从仓库目录运行 `python -u -m src.desktop_service`。`npm run package` 构建带 Python、Electron 和 MinGit 的 Windows x64 便携目录，默认输出到仓库的 `release/ThinkFlow-Portable`。构建参数和迁移方式见[便携说明](../README-PORTABLE.md)。
 
-首次打开选择工作区，并填写兼容端点与模型。密钥使用 Electron safeStorage 的 Windows 系统加密，保存到当前用户应用目录的 `settings.json`；留空保留已有密钥，勾选清除才删除。界面只能获取是否保存密钥。会话按工作区隔离存储。
+若要生成安装程序和 ZIP，另按[安装包构建说明](../docs/user/desktop.md#安装程序和-zip)准备依赖，并在仓库根目录运行 `npm run desktop:installer`。
 
-v0.8 将任务接收和待发队列移至后端，支持精确回执查询、停止/重启恢复、文件预览与引用、差异与版本检查回退、任务验收清单和模型连接诊断。会话搜索/整理、最近工作区、草稿、Enter发送与Ctrl+K沿用。详情与边界见 [桌面指南](../docs/desktop.md)。
+首次打开选择工作区，并填写兼容端点与模型。密钥使用 Electron safeStorage 的 Windows 系统加密，保存到当前用户应用目录的 `settings.json`。保留原端点来源时留空可沿用密钥，切换来源需重新填写。界面只能获取是否保存密钥。会话按工作区隔离存储。
+
+v0.8 将任务接收和待发队列移至后端，支持精确回执查询、停止/重启恢复、文件预览与引用、差异与版本检查回退、任务验收清单和模型连接诊断。会话搜索/整理、最近工作区、草稿、Enter发送与Ctrl+K沿用。详情与边界见 [桌面指南](../docs/user/desktop.md)。
 
 权限策略是应用工具规则，不是操作系统沙箱。界面展示逐次授权参数和账本；异常中断留下不确定操作时，须核对实际文件并确认恢复，旧操作不会自动重放。
 

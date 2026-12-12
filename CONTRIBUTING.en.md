@@ -12,7 +12,7 @@ Code, documentation, provider integrations, interaction improvements and reprodu
 |---|---|
 | Report a bug | [Bug report](https://github.com/muxueqingze/xuxiang-thinkflow/issues/new?template=bug_report.yml): version, environment, actual and expected behavior, and reproduction steps |
 | Suggest an improvement | [Feature or contribution proposal](https://github.com/muxueqingze/xuxiang-thinkflow/issues/new?template=feature_request.yml): a concrete use case, the current limitation and the desired outcome; an implementation plan is optional |
-| Ask about installation, configuration or usage | Read the [README](README.en.md) and [configuration guide](docs/configuration.md), or open a [usage question](https://github.com/muxueqingze/xuxiang-thinkflow/issues/new?template=question.yml) |
+| Ask about installation, configuration or usage | Read the [README](README.en.md) and [configuration guide](docs/user/configuration.md), or open a [usage question](https://github.com/muxueqingze/xuxiang-thinkflow/issues/new?template=question.yml) |
 | Report a vulnerability or exposed credential | Use [private vulnerability reporting](https://github.com/muxueqingze/xuxiang-thinkflow/security/advisories/new); see [SECURITY.md](SECURITY.md) |
 
 English and Chinese are both welcome. Search existing [issues and PRs](https://github.com/muxueqingze/xuxiang-thinkflow/issues) and keep related details in the same discussion. Share relevant log excerpts without credentials or personal session data. Blank issues remain available when the forms do not fit.
@@ -24,8 +24,8 @@ Use the [code map](docs/代码地图.md) and [project instructions](AGENTS.md) t
 | Area | Entry points |
 |---|---|
 | Tools, providers and execution efficiency | [AgentLoop](src/agent_loop.py), [ToolRegistry](src/tool_registry.py), [protocol](PROTOCOL.md) |
-| Context, compaction and session recovery | [ConversationContext](src/conversation.py), [SessionStore](src/session.py), [configuration and SDK](docs/configuration.md) |
-| CLI and desktop interaction | [CLI guide](docs/cli-interaction.md), [desktop development](desktop/README.md); shared visual implementation: [styles.css](desktop/renderer/styles.css) |
+| Context, compaction and session recovery | [ConversationContext](src/conversation.py), [SessionStore](src/session.py), [configuration and SDK](docs/user/configuration.md) |
+| CLI and desktop interaction | [CLI guide](docs/user/cli-interaction.md), [desktop development](desktop/README.md); shared visual implementation: [styles.css](desktop/renderer/styles.css) |
 | Task quality and efficiency comparisons | [Existing benchmark entry](bench/efficiency_20261011/README.md); validate artifacts before comparing whole-task requests and usage |
 
 [help wanted](https://github.com/muxueqingze/xuxiang-thinkflow/labels/help%20wanted) marks scoped work where contributions are welcome. [good first issue](https://github.com/muxueqingze/xuxiang-thinkflow/labels/good%20first%20issue) is reserved for small tasks with an entry point, scope and expected result.
@@ -39,9 +39,9 @@ python -m pip install -e .
 python run.py --help
 ```
 
-An existing project virtual environment is fine. Help, configuration commands and local regression tests do not need model credentials. Configure actual model runs through the [configuration guide](docs/configuration.md).
+An existing project virtual environment is fine. Help, configuration commands and local regression tests do not need model credentials. Configure actual model runs through the [configuration guide](docs/user/configuration.md).
 
-Desktop source development requires Node.js **22.12+**. Startup, isolated development data and interaction scripts are maintained in the [desktop guide](desktop/README.md). Installer build dependencies are described in [desktop development and builds](docs/desktop.md#开发与构建); most contributions do not need a new installer.
+Desktop source development requires Node.js **22.12+**. Startup, isolated development data and interaction scripts are maintained in the [desktop guide](desktop/README.md). Installer build dependencies are described in [desktop development and builds](docs/user/desktop.md#开发与构建); most contributions do not need a new installer.
 
 Choose validation for the behavior you changed and record the commands and outcomes in the PR:
 

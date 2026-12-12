@@ -17,11 +17,11 @@
 ## 验证
 
 - 本地完整parser/core检查及277项unittest通过，141.746秒。之后针对独立验收发现的两个问题修复并复核8项范围测试，2.132秒。
-- 独立验收核对90组原文范围、2,000次范围更新，以及真实原生消息去重、附件、旧回执、reset。两项P2分别为超长行续读提示循环和旧唯一性检查遗漏重叠匹配，均已修复并复核。[独立报告](reviews/read-ranges-20261111.md)
-- 同一3000行定位夹具：旧版返回128,993字符；现在正文252字符，加行号及续读说明共311字符。目标可直接edit，其余文件字节与期望完全相同，没有额外完整read。该数字是本次工具反馈大小，整任务用量另行计量。[新组件证据](evidence/read-range-component-20261111.json)、[原Pi/ThinkFlow探针](evidence/harness-reference-20261110.json)
+- 独立验收核对90组原文范围、2,000次范围更新，以及真实原生消息去重、附件、旧回执、reset。两项P2分别为超长行续读提示循环和旧唯一性检查遗漏重叠匹配，均已修复并复核。[独立报告](../reviews/read-ranges-20261111.md)
+- 同一3000行定位夹具：旧版返回128,993字符；现在正文252字符，加行号及续读说明共311字符。目标可直接edit，其余文件字节与期望完全相同，没有额外完整read。该数字是本次工具反馈大小，整任务用量另行计量。[新组件证据](../evidence/read-range-component-20261111.json)、[原Pi/ThinkFlow探针](../evidence/harness-reference-20261110.json)
 - 文本执行器探针中，两份范围read同批反馈，随后两次edit连续成功，合计2次模拟provider请求。OpenAI/Anthropic原生路径均覆盖到实际文件修改。
 
-真实DS Flash使用既有`pricing_refactor`跨文件任务和原8项独立判题，全部通过并正常交付。首次四个独立read合批；reporting.py只读第3起6行，接着新建pricing.py、修改checkout.py、精确编辑reporting.py连续成功，保留未读的首行常量。脚本为`bench/range_edit_20261111/run.py`，完整产物与用量见[真实模型证据](evidence/read-ranges-20261111.json)。
+真实DS Flash使用既有`pricing_refactor`跨文件任务和原8项独立判题，全部通过并正常交付。首次四个独立read合批；reporting.py只读第3起6行，接着新建pricing.py、修改checkout.py、精确编辑reporting.py连续成功，保留未读的首行常量。脚本为`bench/range_edit_20261111/run.py`，完整产物与用量见[真实模型证据](../evidence/read-ranges-20261111.json)。
 
 该样本共6次请求、已报至少22,583 token（其中两次失败中断未返回usage）。模型在实现后两次自编Python检查断言失败，随后完整回读reporting.py和checkout.py、再次检查；后续没有代码修改，独立8项判题通过。故“修改前无需全文read”成立，“整轮始终只读范围”不成立，原始`range_contract_used=false`保留。两个失败脚本正文在本次计量记录中未保存，不能据此判定具体断言错误；复现脚本现追加保留命令及stdout/stderr，以便下次定位。没有为取得更好成绩重跑此题。本次是指定工具路径的能力验证，不与Pi更新效率排名。
 

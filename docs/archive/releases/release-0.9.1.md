@@ -19,11 +19,11 @@
 
 ## 检查依据
 
-- [执行日志恢复](reviews/current-session-20261111.md)：真实 CLI 中断、中文日志截断、恢复后继续执行，以及未知结果不重放。
-- [协议切换](reviews/current-protocol-20261111.md)：错误参数和失败回执经过 OpenAI/Anthropic 切换后的实际发送数据。
-- [桌面 Python 运行时](reviews/packaged-python-20261111.md)：移除子进程 PATH 中的系统 Python 后，核对最终包的执行结果。
-- [最终包独立验收](reviews/patch-0.9.1-quality.md)：正式 ZIP 的 244 个条目 CRC 通过，解压件在无系统 Python 的 PATH 下完成实际工具调用、ConPTY 计算、截断日志恢复和完整续跑；旧工具没有重放。
+- [执行日志恢复](../../reviews/current-session-20261111.md)：真实 CLI 中断、中文日志截断、恢复后继续执行，以及未知结果不重放。
+- [协议切换](../../reviews/current-protocol-20261111.md)：错误参数和失败回执经过 OpenAI/Anthropic 切换后的实际发送数据。
+- [桌面 Python 运行时](../../reviews/packaged-python-20261111.md)：移除子进程 PATH 中的系统 Python 后，核对最终包的执行结果。
+- [最终包独立验收](../../reviews/patch-0.9.1-quality.md)：正式 ZIP 的 244 个条目 CRC 通过，解压件在无系统 Python 的 PATH 下完成实际工具调用、ConPTY 计算、截断日志恢复和完整续跑；旧工具没有重放。
 
-npm tarball 已隔离安装，两个命令入口、实际文件写入与 Python 回读、成功回执及断尾恢复通过。最终桌面 EXE 的隔离 Electron smoke 和桌面 15 项 Node 接口检查通过。[分发验证记录](evidence/release-0.9.1.json)
+npm tarball 已隔离安装，两个命令入口、实际文件写入与 Python 回读、成功回执及断尾恢复通过。最终桌面 EXE 的隔离 Electron smoke 和桌面 15 项 Node 接口检查通过。[分发验证记录](../../evidence/release-0.9.1.json)
 
 本轮使用隔离工作区与本地模型夹具，不消耗付费模型额度。

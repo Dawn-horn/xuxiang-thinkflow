@@ -62,4 +62,4 @@
 
 本次没有启动这些新实测，也没有再次扩大API消耗。原数据没有改写，GitHub main经实际查询仍为b45c01e；本次改造留在草稿PR分支，可按具体提交比较和回退。
 
-证据：[历史bench审计](reviews/legacy-benchmark-audit.md)、[运行核心审计与离线fixture](reviews/runtime-regression-audit.md)、[当前完整复测](../bench/harness_benchmark_20260929/reports-rerun/README.md)。
+证据：[历史bench审计](../../reviews/legacy-benchmark-audit.md)、[运行核心审计与离线fixture](../../reviews/runtime-regression-audit.md)、[当前完整复测](../../../bench/harness_benchmark_20260929/reports-rerun/README.md)。

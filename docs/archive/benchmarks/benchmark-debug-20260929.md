@@ -43,13 +43,13 @@ trace.jsonl记录工具通道、输入摘要/hash、命令、状态、错误和�
 
 本次实际合计269请求、6,201,161 token：输入5,814,070（缓存5,160,832、非缓存653,238），输出387,091，其中推理224,513已包含在输出。8次客户端断流取得完整usage；全部269请求有usage且HTTP成功。不使用未经核实价格换算现金。之前36次正式基准及连通准备另计，不混入本轮。
 
-逐行数据、来源指纹及全部请求/事件见[诊断结果表](../bench/harness_benchmark_20260929/reports/recovery-summary.md)和[完整记录](../bench/harness_benchmark_20260929/reports/recovery-results.json)。原始工作目录留在被Git忽略的artifacts/benchmark-20260929/debug-*。
+逐行数据、来源指纹及全部请求/事件见[诊断结果表](../../../bench/harness_benchmark_20260929/reports/recovery-summary.md)和[完整记录](../../../bench/harness_benchmark_20260929/reports/recovery-results.json)。原始工作目录留在被Git忽略的artifacts/benchmark-20260929/debug-*。
 
 ## 验证与来源
 
 - 恢复6项、回执11项、原生保底5项通过；恢复缺陷先在原实现复现失败。新增监控4项通过，包括独立审查先复现的写盘故障。采纳默认可见性后，恢复6项与保底5项再次定向通过。
 - 本机完整检查在增加监控测试前运行：原parser/core通过，176项中175项通过，唯一错误是manifest夹具缺少新增monitor.py；补齐后该项定向通过。Node桌面12项通过。最终CI应运行原parser/core、180项unittest和桌面12项，以PR当前head实际状态为准。
-- 独立审查另验混合完整/截断原生批次、成功流式写入不重放、显式deny、回执冲突及96种OpenAI/Anthropic配置请求体等价；实际write→append保持FIFO且一轮完成。[独立报告](reviews/benchmark-recovery-review.md)只覆盖本轮改动，不冒充版本终审。
+- 独立审查另验混合完整/截断原生批次、成功流式写入不重放、显式deny、回执冲突及96种OpenAI/Anthropic配置请求体等价；实际write→append保持FIFO且一轮完成。[独立报告](../../reviews/benchmark-recovery-review.md)只覆盖本轮改动，不冒充版本终审。
 - 原生产核心是e49b717；0f02aaa保留第一批修复后、采纳默认可见性之前的核心。各阶段源码和实验脚本指纹随记录保存。当前HEAD已改变默认schema可见性，直接重跑message/attached不等于历史对照；复现须还原对应代码与脚本指纹，并使用新实验目录。
 - 本轮更新源码，原0.8 Windows便携包仍是e49b717，不包含这些恢复补丁；没有替换旧包或发布Release/npm。没有新增依赖或PATH变更。
 

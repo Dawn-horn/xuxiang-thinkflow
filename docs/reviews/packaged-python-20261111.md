@@ -9,7 +9,7 @@ P1：0.9.0 Windows 桌面包在没有外部 Python 的环境执行 `tf-python`�
 ## 修复
 
 - `scripts/desktop/python-runtime.cjs` 获取官方 CPython 3.12.10 Windows x64 embeddable ZIP，并核对固定 SHA-256。完整解包，携带标准库 zip、原生扩展、DLL、解释器、许可证与原始 `._pth`；不从后端已使用的 import 猜测工具所需模块。
-- `scripts/build-desktop.cjs` 将运行时放入后端的 `python/`。现有 OpenConsole.exe 构建项保留；便携 ZIP 与安装程序都从同一个完整应用目录生成。
+- `scripts/build-desktop.cjs`（现为 `scripts/desktop/build-desktop.cjs`） 将运行时放入后端的 `python/`。现有 OpenConsole.exe 构建项保留；便携 ZIP 与安装程序都从同一个完整应用目录生成。
 - `src/executor.py` 优先使用显式 `THINKFLOW_PYTHON`；冻结桌面默认使用后端旁的 `python/python.exe`；源码/CLI 默认继续调用系统 `python`。
 - `scripts/desktop/python_stdin.py` 只适配 bundled stdin 执行：保留 `._pth` 隔离，显式加入当前工作区导入路径，创建独立 `__main__` 模块，保持 `sys.argv=['-']` 与 `<stdin>` 文件名。使用 `-X utf8`，避免隔离模式忽略 UTF-8 环境变量。代码仍经独立子进程、原执行器 cwd/env、输出捕获与取消链路运行。
 

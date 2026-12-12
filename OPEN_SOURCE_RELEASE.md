@@ -1,6 +1,6 @@
 # Xuxiang ThinkFlow v0.5 Open Source Release Checklist
 
-Historical release checklist for the 0.5 line. Current 0.11.1 CLI and Windows desktop packaging is described in [the release notes](docs/release-0.11.1.md); desktop delivery is documented in [the desktop guide](docs/desktop.md).
+Historical release checklist for the 0.5 line. Current 0.11.1 CLI and Windows desktop packaging is described in [the release notes](docs/archive/releases/release-0.11.1.md); desktop delivery is documented in [the desktop guide](docs/user/desktop.md).
 
 This file records the intended release shape for the `0.5.0-beta.2` open-source release.
 
@@ -78,8 +78,8 @@ It should not track generated release artifacts. Use GitHub Releases for tarball
 
 ## Technical Documents
 
-- `docs/predictable-tool-calls.md`: theoretical route.
-- `docs/xuxiang-streaming-agent.md`: implementation route, state machine, queue, ledger, recovery, and benchmark evidence.
+- `docs/architecture/predictable-tool-calls.md`: theoretical route.
+- `docs/architecture/xuxiang-streaming-agent.md`: implementation route, state machine, queue, ledger, recovery, and benchmark evidence.
 - `PROTOCOL.md`: canonical `tf-*` command protocol.
 - `DESIGN.md`: architecture and implementation notes.
 

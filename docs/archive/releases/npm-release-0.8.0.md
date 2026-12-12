@@ -23,6 +23,6 @@ thinkflow --help
 
 源码回归及GitHub CI已覆盖当前核心；发布前另验证打包清单、隔离安装的postinstall、两个命令入口和安装包内的实际执行路径。发布记录保留包校验值，并与registry返回的tarball核对。
 
-61.11%的历史token对照固定于源码40dfa30；后续工程指引试跑的全部结果与默认恢复决定见`docs/engineering-quality-20261110.md`。本版本不把新增指引试跑描述为质量提升或新的节省比例。
+61.11%的历史token对照固定于源码40dfa30；后续工程指引试跑的全部结果与默认恢复决定见`docs/development/engineering-quality-20261110.md`。本版本不把新增指引试跑描述为质量提升或新的节省比例。
 
 `next`供显式选择本预览版，`latest`继续指向0.5.1。正式更新到默认通道时另行调整dist-tag。

@@ -87,7 +87,7 @@ def main():
               f"{usage['abandoned_requests']}次客户端断流通过有限读取取得usage。", '',
               '统一Flash high、请求8K、300秒/24请求；任务/隐藏验收未改。总token包含缓存输入，不等于现金费用。逐请求记录为权威，运行中的活动字符数不是token估算。', '',
               '原版核心为e49b717；协议修复与消融的源码指纹在完整记录的experiments/manifest内，消融另含脚本指纹。0f02aaa保留采纳可见性改动之前的修复核心；当前HEAD已采纳可见性，直接在当前HEAD运行message/attached不再等同于历史隐藏schema对照。复现实验必须先恢复对应源码与脚本指纹，使用新的实验目录；报告导出不调用模型。', '',
-              '[诊断与修复说明](../../../docs/benchmark-debug-20260929.md) · [完整逐请求/逐轮记录](recovery-results.json)', '']
+              '[诊断与修复说明](../../../docs/archive/benchmarks/benchmark-debug-20260929.md) · [完整逐请求/逐轮记录](recovery-results.json)', '']
     (target / 'recovery-summary.md').write_text('\n'.join(lines), encoding='utf8')
     print(json.dumps({'runs': len(data['runs']), 'requests': data['total_requests'], 'tokens': data['total_tokens']}))
 

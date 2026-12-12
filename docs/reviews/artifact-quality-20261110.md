@@ -71,6 +71,6 @@ TF-r2的1,100次附加试验包括400次合法流、400次长度上限和300次�
 
 - 最终文件及原计量：[workspaces.json](../evidence/efficiency-20261110/workspaces.json)、[comparison.json](../evidence/efficiency-20261110/comparison.json)。
 - 原执行回执、自测纠错和交付顺序：[最终验收](efficiency-final-20261110.md)。
-- 完整效率条件与61.11%的口径：[结果报告](../efficiency-results-20261110.md)。
+- 完整效率条件与61.11%的口径：[结果报告](../archive/benchmarks/efficiency-results-20261110.md)。
 
 本次只读原件并运行内存探针，未修改任何模型产物、未追加外部模型调用、未生成临时测试文件。刚才的协议/工程提示词分层另属框架功能回归，没有重新生成这12份产物。

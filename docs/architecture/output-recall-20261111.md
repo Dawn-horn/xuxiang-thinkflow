@@ -24,8 +24,8 @@ Markdown导出增加“短回执引用→字符数→本地文件路径”索引
 
 - 新增输出回取检查覆盖真实失败进程的末尾诊断与中部原文、账本视图裁剪、history相对根、恢复与fork独立文件、两种provider实际反馈、两处回取同批完成、取消/超时、跨chunk凭据脱敏、新会话清空及去重。
 - 完整节点`tests/run_all.py`的parser/core与267项unittest通过（138.46秒）。其后独立验收发现并修复两项P2：账本裁剪误伤长read精确去重、导出缺少短引用映射。定向复核通过，补入真实原生读写的去重回归；最终提交由CI运行更新后的完整检查。
-- 独立使用真实DesktopService/AgentLoop走长输出、压缩、profile切换、fork、父输出目录不可用、双provider回取、恢复及导出；实际取消正在执行的进程后仍能回取40,014字符中的标记。复制失败时原快照保持，`.part`清理。见[独立验收](reviews/output-recall-20261111.md)。
-- 实际CLI对子进程Python运行一次并接收反馈，本地SSE共2次请求，正常收尾；`--no-autosave`下无快照、无持久输出目录、无临时输出根残留，自建服务已停止。[CLI证据](evidence/output-lifetime-cli-20261111.json)
+- 独立使用真实DesktopService/AgentLoop走长输出、压缩、profile切换、fork、父输出目录不可用、双provider回取、恢复及导出；实际取消正在执行的进程后仍能回取40,014字符中的标记。复制失败时原快照保持，`.part`清理。见[独立验收](../reviews/output-recall-20261111.md)。
+- 实际CLI对子进程Python运行一次并接收反馈，本地SSE共2次请求，正常收尾；`--no-autosave`下无快照、无持久输出目录、无临时输出根残留，自建服务已停止。[CLI证据](../evidence/output-lifetime-cli-20261111.json)
 
 ## 真实模型反馈推动的改进
 
@@ -38,7 +38,7 @@ Markdown导出增加“短回执引用→字符数→本地文件路径”索引
 
 第一轮模型多次猜偏移并触及上限。由这个实际失败引出query；第二轮把两个关键词回取放在同一批，取得值后生成文件并读取检查，正常交付。第一轮有一条请求没有usage，仍计入次数，总token用下限。两轮合计11请求、已报至少74,052token，未丢弃第一轮成本。
 
-[首轮完整记录](evidence/output-recovery-20261111-before-search.json)保留原`passed`字段（当时仅检查产物），另明确标记`artifact_passed`与`delivery_complete`；[query记录](evidence/output-recovery-20261111.json)分开记录产物及收尾，包含实际工具、关键词、用量和错误。该单场景数据用于确认恢复路径改进，不更新历史Pi效率比较。
+[首轮完整记录](../evidence/output-recovery-20261111-before-search.json)保留原`passed`字段（当时仅检查产物），另明确标记`artifact_passed`与`delivery_complete`；[query记录](../evidence/output-recovery-20261111.json)分开记录产物及收尾，包含实际工具、关键词、用量和错误。该单场景数据用于确认恢复路径改进，不更新历史Pi效率比较。
 
 复现脚本为`bench/output_recovery_20261111/run.py --run --key-stdin`，只有显式`--run`才发付费请求，凭据仅从隐藏输入传入内存。query额外经过独立90组字符搜索对照、两种provider反馈及文本同批回取检查；旧无query格式与命令身份保持，空query不占文本命令ID。
 

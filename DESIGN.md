@@ -40,7 +40,7 @@ CLI / Electron desktop
 - 重复 id 不能伪造成功；相同命令返回原回执，内容冲突报错。去重窗口仍有限，不提供分布式 exactly-once 保证。
 - parser仅在完整命令的语义校验成功后登记id；拒绝的命令没有副作用，可用原id修正重发，不因无效输入制造第二次重复编号错误。
 - 压缩切点保持工具调用与结果配对，覆盖OpenAI的tool消息与Anthropic的user/tool_result块；近期保留的结果不会与调用分离。
-- 原始要求在run入口单独记录，不能从provider的user角色推断；当前执行输入完整保留一次。压缩新增历史时沿用结构化摘要条目，旧要求按request引用回取，状态随会话快照和分支保存。见[长程上下文](docs/long-context-20261110.md)。
+- 原始要求在run入口单独记录，不能从provider的user角色推断；当前执行输入完整保留一次。压缩新增历史时沿用结构化摘要条目，旧要求按request引用回取，状态随会话快照和分支保存。见[长程上下文](docs/architecture/long-context-20261110.md)。
 - 模型的自然结束只是本轮结束；不等同于所有需求均被验收。应用默认达到40轮或1800秒停止；连续失败阈值默认null，显式数字配置才生效。
 
 ## 模块职责
@@ -66,7 +66,7 @@ CLI / Electron desktop
 
 ## 桌面进程边界
 
-运行时工厂从CLI移到核心，桌面不再导入终端入口。CLI可将全局、原项目配置及专属项目覆盖合并，也可显式选择独立文件；桌面仍使用自己的加密设置存储，并开放现有核心运行参数。宿主显式选择配置与会话存储，复用ToolRegistry扩展能力。语义、优先级和SDK示例见[配置说明](docs/configuration.md)。
+运行时工厂从CLI移到核心，桌面不再导入终端入口。CLI可将全局、原项目配置及专属项目覆盖合并，也可显式选择独立文件；桌面仍使用自己的加密设置存储，并开放现有核心运行参数。宿主显式选择配置与会话存储，复用ToolRegistry扩展能力。语义、优先级和SDK示例见[配置说明](docs/user/configuration.md)。
 
 Electron main 通过子进程 stdin/stdout 与 Python 服务通信，没有本地 HTTP 监听器。renderer 不解析 tf-*、不执行文件操作、不持有回读凭据的接口。preload 仅暴露允许的方法。页面使用本地资源、CSP、contextIsolation 和 sandbox；这保护 UI 边界，不代表模型的 shell 被操作系统隔离。
 
@@ -88,7 +88,7 @@ v0.7 在桌面层增加最近工作区、会话标题/置顶/归档与本机草�
 
 服务投影带进程stream_id、递增seq和稳定消息id；UI拒绝旧投影、遇事件断档取快照。依然单运行实例，切换会话/工作区受运行状态约束。
 
-文件工具复用SHA256读版本：完整未脱敏读取或冻结附件授予全文基线；read可按1基行号offset与行数limit读取片段，省略两者保留原预算内全文快路径。显式范围读取分块计算整文件SHA及总行数，只保留选中正文，范围与续读位置作为metadata后缀。exact edit要求old_text全文件唯一且完全位于同SHA已观察范围；同版本片段合并，成功编辑后更新版本及覆盖位置。局部观察不升级为全文授权，write/append及copy覆盖目标仍需全文基线；完整已知文件保持原连续操作行为。实现与定向回归见[范围读取记录](docs/read-ranges-20261111.md)。
+文件工具复用SHA256读版本：完整未脱敏读取或冻结附件授予全文基线；read可按1基行号offset与行数limit读取片段，省略两者保留原预算内全文快路径。显式范围读取分块计算整文件SHA及总行数，只保留选中正文，范围与续读位置作为metadata后缀。exact edit要求old_text全文件唯一且完全位于同SHA已观察范围；同版本片段合并，成功编辑后更新版本及覆盖位置。局部观察不升级为全文授权，write/append及copy覆盖目标仍需全文基线；完整已知文件保持原连续操作行为。实现与定向回归见[范围读取记录](docs/architecture/read-ranges-20261111.md)。
 
 ChangeStore继续将意图及文本快照存于会话专属用户数据目录，diff/回退主动读取；UI回退也进入执行意图日志。工具结果unknown立即停止当前模型循环，不能走普通失败自动修复。最终版本检查与文件替换之间仍有外部进程竞争窗口，这不是操作系统事务或绝对CAS。
 
@@ -116,4 +116,4 @@ OpenCode Go 请求使用 ThinkFlow 自有 User-Agent 和会话级 x-opencode-ses
 
 ## 后续扩展
 
-见 [harness 能力地图](docs/harness-roadmap.md)。优先扩大可验证的能力，避免在可靠性地基尚未验证时叠加自治调度。
+见 [harness 能力地图](docs/architecture/harness-roadmap.md)。优先扩大可验证的能力，避免在可靠性地基尚未验证时叠加自治调度。

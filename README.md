@@ -17,7 +17,7 @@ npm --prefix desktop start
 
 首次启动桌面端，选择工作区，按 `Ctrl+,` 填写模型名称、服务地址和所需密钥。设置中可以直接搜索“聊天记录”“运行时间”或 `memory.recall_chars`。凭据请通过本机设置或环境变量提供，勿提交会话、记忆和配置文件。
 
-- [Windows 便携版的构建与使用](README-PORTABLE.md) · [桌面开发与验证](desktop/README.md) · [代码地图](docs/代码地图.md)
+- [文档索引](docs/README.md) · [Windows 便携版的构建与使用](README-PORTABLE.md) · [桌面开发与验证](desktop/README.md) · [代码地图](docs/代码地图.md)
 - 本 Fork 的贡献请提交到 [Dawn-horn/xuxiang-thinkflow 的 main](https://github.com/Dawn-horn/xuxiang-thinkflow/pulls)。下方的历史版本、安装包、npm 与评测数据来自上游。体验本 Fork 的新增功能请使用上面的源码或自行构建便携包。
 
 ---
@@ -32,17 +32,17 @@ Language: [中文](README.md) | [English](README.en.md)
 
 > 可预测式工具调用不需要打断模型的推理与思考。
 
-**安装 0.11.1：** [Windows 桌面安装版](https://github.com/muxueqingze/xuxiang-thinkflow/releases/download/v0.11.1/ThinkFlow-0.11.1-Windows-x64-Setup.exe) · [便携 ZIP](https://github.com/muxueqingze/xuxiang-thinkflow/releases/download/v0.11.1/ThinkFlow-0.11.1-Windows-x64.zip) · CLI：`npm install -g xuxiang-agent`。桌面自带运行时，npm 只安装 CLI。[版本说明](docs/release-0.11.1.md)
+**安装 0.11.1：** [Windows 桌面安装版](https://github.com/muxueqingze/xuxiang-thinkflow/releases/download/v0.11.1/ThinkFlow-0.11.1-Windows-x64-Setup.exe) · [便携 ZIP](https://github.com/muxueqingze/xuxiang-thinkflow/releases/download/v0.11.1/ThinkFlow-0.11.1-Windows-x64.zip) · CLI：`npm install -g xuxiang-agent`。桌面自带运行时，npm 只安装 CLI。[版本说明](docs/archive/releases/release-0.11.1.md)
 
 日常开发与发布使用 `main`。[待发布改动](docs/unreleased.md) · [参与贡献](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/CONTRIBUTING.md) · [仓库管理](docs/repository-management.md) · [私密漏洞报告](https://github.com/muxueqingze/xuxiang-thinkflow/security/advisories/new)
 
-从 0.11.0 起，CLI、SDK 和 Desktop 可显式启用同一个本地插件包。默认零插件。[编写并启用第一个插件](docs/plugins.md)
+从 0.11.0 起，CLI、SDK 和 Desktop 可显式启用同一个本地插件包。默认零插件。[编写并启用第一个插件](docs/development/plugins.md)
 
 续想 ThinkFlow 是一个实验性流式工具调用 agent harness。它验证一个核心判断：并不是所有工具调用都应该成为模型回合边界。
 
-0.10.0 将可预测计划更新接入同一流式链，搜索遵循项目忽略规则；支持运行中补充要求，以及复用现有计划的可选阶段上下文。正常无补充路径的请求正文和次数保持一致。[本轮改动与验证](docs/release-0.10.0.md)
+0.10.0 将可预测计划更新接入同一流式链，搜索遵循项目忽略规则；支持运行中补充要求，以及复用现有计划的可选阶段上下文。正常无补充路径的请求正文和次数保持一致。[本轮改动与验证](docs/archive/releases/release-0.10.0.md)
 
-2026-11-10源码恢复流式主执行路线，新增tf-python和独立信息调用整批反馈。Go DS Flash三题各两次，双方均完整交付：ThinkFlow 34请求/178,804token，Pi 48请求/至少459,820token；总token至少减少61.11%，请求减少29.17%。最新实测见[结果报告](docs/efficiency-results-20261110.md)，原因与选型见[方向评估](docs/efficiency-direction-20261109.md)，按任务定位见[代码地图](docs/代码地图.md)。
+2026-11-10源码恢复流式主执行路线，新增tf-python和独立信息调用整批反馈。Go DS Flash三题各两次，双方均完整交付：ThinkFlow 34请求/178,804token，Pi 48请求/至少459,820token；总token至少减少61.11%，请求减少29.17%。最新实测见[结果报告](docs/archive/benchmarks/efficiency-results-20261110.md)，原因与选型见[方向评估](docs/archive/benchmarks/efficiency-direction-20261109.md)，按任务定位见[代码地图](docs/代码地图.md)。
 
 对于 `read`、`grep`、`web`、`bash` 这类会带来新信息或高风险副作用的工具，续想仍然使用阻塞、确认、反馈路径。对于 `write`、`append`、`mkdir`、`touch`、`copy`、`edit` 这类可预测副作用工具，续想允许模型在连续 streaming 中写出结构化 `tf-*` 命令，由本地状态机、FIFO 队列、执行器和 ledger 接管执行。成功执行只是回执，不必打断模型正在进行的推理。
 
@@ -76,17 +76,17 @@ model stream
 
 默认走tf-*文本协议；`--native-tools`或桌面设置可开启原生兼容与扩展工具，`--no-native-tools`可覆盖已有配置。`tf-python`直接通过stdin执行多行代码，适合数据处理和集中检查。首次结果、实际错误和必要reasoning保留；最小信息量体现在选取相关内容、精确去重和避免重复检查。
 
-当前源码的长程上下文将原始用户要求与压缩视图分开保存：当前输入完整保留，旧要求可通过`recall`按范围回取，连续压缩沿用结构化条目，不反复截短上一次摘要。压缩本身不增加模型调用；普通会话也不增加recall提示。两种DS Flash压缩恢复场景的新版产物均通过9项独立复核，旧版分别通过4项、5项；本轮确认的是要求保真收益，详见[实现与真实对照](docs/long-context-20261110.md)。已随0.9系列发布。
+当前源码的长程上下文将原始用户要求与压缩视图分开保存：当前输入完整保留，旧要求可通过`recall`按范围回取，连续压缩沿用结构化条目，不反复截短上一次摘要。压缩本身不增加模型调用；普通会话也不增加recall提示。两种DS Flash压缩恢复场景的新版产物均通过9项独立复核，旧版分别通过4项、5项；本轮确认的是要求保真收益，详见[实现与真实对照](docs/architecture/long-context-20261110.md)。已随0.9系列发布。
 
-工具输出也按会话保存原文：长日志预览保留尾部，取消/超时仍可回取已收到的内容；`recall`支持字面关键词定位，恢复与分支保留独立引用。一次性输出恢复探针由8请求触限改善为3请求正常交付，详见[输出留存与真实验证](docs/output-recall-20261111.md)。普通短结果保持原样，已随0.9系列发布。
+工具输出也按会话保存原文：长日志预览保留尾部，取消/超时仍可回取已收到的内容；`recall`支持字面关键词定位，恢复与分支保留独立引用。一次性输出恢复探针由8请求触限改善为3请求正常交付，详见[输出留存与真实验证](docs/architecture/output-recall-20261111.md)。普通短结果保持原样，已随0.9系列发布。
 
-`read`现在支持行范围；读取目标函数或配置段后，可直接用`edit`精确修改已读部分，连续编辑会维护版本和观察位置。独立文件继续合批读取，整文件覆盖仍要求完整基线。实现、质量验证与反馈大小见[范围读取与连续编辑](docs/read-ranges-20261111.md)，已随0.9系列发布。
+`read`现在支持行范围；读取目标函数或配置段后，可直接用`edit`精确修改已读部分，连续编辑会维护版本和观察位置。独立文件继续合批读取，整文件覆盖仍要求完整基线。实现、质量验证与反馈大小见[范围读取与连续编辑](docs/architecture/read-ranges-20261111.md)，已随0.9系列发布。
 
-当前源码也开放共享配置与嵌入入口：CLI支持用户/项目分层、字段来源、按项修改和单次`--set`；桌面分类设置及「高级配置」可调整上下文、工具和执行参数；`create_agent`、`load_configuration`等公开入口可直接作为基础设施使用。输入触发预算与近期token预算均可选，按实际待发请求估算，整理不增加模型调用。[配置与SDK用法](docs/configuration.md)
+当前源码也开放共享配置与嵌入入口：CLI支持用户/项目分层、字段来源、按项修改和单次`--set`；桌面分类设置及「高级配置」可调整上下文、工具和执行参数；`create_agent`、`load_configuration`等公开入口可直接作为基础设施使用。输入触发预算与近期token预算均可选，按实际待发请求估算，整理不增加模型调用。[配置与SDK用法](docs/user/configuration.md)
 
 2026-11-11根据Pro源码审查进一步统一运行链：文本及两种原生协议共享精确read去重，切换协议时转换发送视图；独立读取失败保留同批其他结果。CLI/SDK新增工具执行中持久化，扩展命令保存完整输出，冻结附件可按`request:N:input`回取；用量显示真实HTTP尝试与缺失情况。固定轨迹单次请求少传5,710个JSON字符，请求数不变。[本轮实现与验证](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/reviews/pro-implementation-20261111.md)
 
-当前源码重做了桌面与终端交互：桌面输入区直接切换模型、权限与思考强度，提供上下文浮层、全屏设置与搜索、工具与技能目录、Git 行内差异、多文件标签和持续运行的 PowerShell 终端。左右面板可拖拽，浅色/深色与减少动画统一设置。CLI 与全屏 TUI 共用原文队列、停止和退出收尾逻辑。参考源码与实物对照见 [ZCode 记录](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/research/zcode-interaction-20261111.md)，实际用法见 [桌面指南](docs/desktop.md)，历史节点见 [交互接力](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/archive/handoffs/interaction-handoff.md)。这些交互随0.10.0桌面和CLI分发。
+当前源码重做了桌面与终端交互：桌面输入区直接切换模型、权限与思考强度，提供上下文浮层、全屏设置与搜索、工具与技能目录、Git 行内差异、多文件标签和持续运行的 PowerShell 终端。左右面板可拖拽，浅色/深色与减少动画统一设置。CLI 与全屏 TUI 共用原文队列、停止和退出收尾逻辑。参考源码与实物对照见 [ZCode 记录](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/research/zcode-interaction-20261111.md)，实际用法见 [桌面指南](docs/user/desktop.md)，历史节点见 [交互接力](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/archive/handoffs/interaction-handoff.md)。这些交互随0.10.0桌面和CLI分发。
 
 ## v0.8：完整任务工作流
 
@@ -98,23 +98,23 @@ model stream
 - **任务与证据**：持久计划、验收条件、成功工具回执引用；完成标记仍须核验语义。
 - **真实DeepSeek Flash适配**：连接诊断、模型列表、思考开关，以及跨原生工具轮保留必要的reasoning字段。
 
-真实Flash测试已覆盖连续写入、读改写与验证、外部冲突恢复；三次独立文件写入均在同一次模型流结束前完成。详细流程见[桌面指南](docs/desktop.md)，历史状态及证据见[v0.8接力](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/archive/handoffs/v0.8-handoff.md)。当前不安排Pro终审。
+真实Flash测试已覆盖连续写入、读改写与验证、外部冲突恢复；三次独立文件写入均在同一次模型流结束前完成。详细流程见[桌面指南](docs/user/desktop.md)，历史状态及证据见[v0.8接力](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/archive/handoffs/v0.8-handoff.md)。当前不安排Pro终审。
 
 ## v0.7 基础：会话工作台
 
-以连续对话为中心，参考 Codex 的会话导航和快捷操作：搜索、置顶、重命名、归档、最近工作区、重启恢复、独立草稿、可折叠账本与命令面板。Enter 发送，Shift+Enter 换行；运行中的补充消息进入待发队列，成功后继续，停止/失败/重启后暂停。具体使用与边界见 [桌面指南](docs/desktop.md)，历史进展与验证见 [v0.7 接力](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/archive/handoffs/v0.7-handoff.md)。
+以连续对话为中心，参考 Codex 的会话导航和快捷操作：搜索、置顶、重命名、归档、最近工作区、重启恢复、独立草稿、可折叠账本与命令面板。Enter 发送，Shift+Enter 换行；运行中的补充消息进入待发队列，成功后继续，停止/失败/重启后暂停。具体使用与边界见 [桌面指南](docs/user/desktop.md)，历史进展与验证见 [v0.7 接力](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/archive/handoffs/v0.7-handoff.md)。
 
 v0.7 已通过源码与 Windows 独立包的本地 SSE 流程、11组交互和两种窗口尺寸的压力验证。独立专家发现的长授权/队列布局问题已修复并复核，见 [本轮验收](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/reviews/v0.7-ux.md)。真实端点体验与版本级 Pro 终审仍待。
 
 ## v0.6 基础：桌面与可靠执行
 
-新增 **Windows 桌面端**：选择工作区、模型设置、会话恢复/分支、流式消息、执行账本、用量、单次授权、停止与导出。独立文件夹包含运行时，无需用户安装Python/Node；使用方式见 [桌面指南](docs/desktop.md)。
+新增 **Windows 桌面端**：选择工作区、模型设置、会话恢复/分支、流式消息、执行账本、用量、单次授权、停止与导出。独立文件夹包含运行时，无需用户安装Python/Node；使用方式见 [桌面指南](docs/user/desktop.md)。
 
 内核继续与CLI共用：信息型工具强制反馈、后台失败及时中断、取消清理、native工具分片正确合并、完整命令恢复、有限运行。桌面执行前后记录意图和回执，异常退出不自动重放未知副作用。
 
 2026-09-29：两轮独立专家对抗及原失败项复核完成，功能/视觉定向验收通过；独立Windows包已实测。未验证真实商业端点、长时负载和多平台，待用户试玩与Pro版本终审。报告见 [第1轮](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/reviews/round-1.md)、[第2轮及最终复核](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/reviews/round-2.md)。
 
-[架构](DESIGN.md) · [harness能力地图与扩展建议](docs/harness-roadmap.md) · [v0.6 接力与验证状态](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/archive/handoffs/v0.6-handoff.md)
+[架构](DESIGN.md) · [harness能力地图与扩展建议](docs/architecture/harness-roadmap.md) · [v0.6 接力与验证状态](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/archive/handoffs/v0.6-handoff.md)
 
 ## 安装
 
@@ -128,7 +128,7 @@ thinkflow --help
 xuxiang --help
 ```
 
-固定版本安装可用`npm install -g xuxiang-agent@0.11.1`。`latest`与`next`均指向0.11.1，默认安装无需指定通道。[发布说明](docs/release-0.11.1.md)记录 CLI 与桌面安装、升级和本轮改动。
+固定版本安装可用`npm install -g xuxiang-agent@0.11.1`。`latest`与`next`均指向0.11.1，默认安装无需指定通道。[发布说明](docs/archive/releases/release-0.11.1.md)记录 CLI 与桌面安装、升级和本轮改动。
 
 CLI 要求：
 
@@ -205,7 +205,7 @@ thinkflow --print-system-prompt
 
 配置中用`system_prompt`设置自定义正文；关闭推荐指引可设`use_builtin_system_prompt=false`并留空`system_prompt`。桌面「工程指引」提供推荐／自定义／关闭。协议和工程建议的权威正文分开存于`src/prompts.py`。61.11%的实测数据固定对应源码40dfa30；提示词分层保留该历史记录。
 
-默认保留精简工程指引。按缺口读取、单一权威实现、契约内实现、有效断言与实际产物验证另有[可选指引示例](docs/prompts/engineering-guidance.md)，可用`--system-prompt docs/prompts/engineering-guidance.md`取用；本轮试验未证明扩展指引有稳定收益。[工程改进记录](docs/engineering-quality-20261110.md)记录已修框架缺陷、全部试跑结果和长会话原文回取方向。
+默认保留精简工程指引。按缺口读取、单一权威实现、契约内实现、有效断言与实际产物验证另有[可选指引示例](docs/prompts/engineering-guidance.md)，可用`--system-prompt docs/prompts/engineering-guidance.md`取用；本轮试验未证明扩展指引有稳定收益。[工程改进记录](docs/development/engineering-quality-20261110.md)记录已修框架缺陷、全部试跑结果和长会话原文回取方向。
 
 ## Provider 与模型发现
 
@@ -242,7 +242,7 @@ thinkflow --print-system-prompt
 thinkflow --config config.json --list-models
 ```
 
-`thinkflow` 打开默认交互，`thinkflow --tui` 打开全屏界面。Enter 发送，Ctrl+J 或 Alt+Enter 换行。默认入口的 `/model`、`/thinking`、`/resume` 提供行内选择器，`/models` 查看目录。[CLI 交互指南](docs/cli-interaction.md)
+`thinkflow` 打开默认交互，`thinkflow --tui` 打开全屏界面。Enter 发送，Ctrl+J 或 Alt+Enter 换行。默认入口的 `/model`、`/thinking`、`/resume` 提供行内选择器，`/models` 查看目录。[CLI 交互指南](docs/user/cli-interaction.md)
 
 ## 常用命令
 
@@ -277,10 +277,10 @@ thinkflow --config config.json --sandbox balanced
 如果想深入理解续想的技术路线和设计思路，请阅读以下两篇论文：
 
 1. **《可预测式工具调用不需要打断模型的推理与思考》** — 核心理论判断，阐述为什么可预测副作用工具的成功反馈不应成为模型推理的强制中断点。
-   [阅读全文](docs/predictable-tool-calls.md)
+   [阅读全文](docs/architecture/predictable-tool-calls.md)
 
 2. **《实验性续想 agent 及其技术路线已经开源》** — 实现层面的设计文档，从 tf-* 协议、parser 状态机、FIFO 队列到执行器和 ledger 的完整链路说明。
-   [阅读全文](docs/xuxiang-streaming-agent.md)
+   [阅读全文](docs/architecture/xuxiang-streaming-agent.md)
 
 ## 其他文档
 
@@ -292,7 +292,7 @@ thinkflow --config config.json --sandbox balanced
 
 ## Benchmark
 
-当前流式与批次版本见[2026-11-10对照](docs/efficiency-results-20261110.md)；此前[11-09原生版本](docs/efficiency-results-20261109.md)和下面的六题报告保留为历史结果，各组独立比较。
+当前流式与批次版本见[2026-11-10对照](docs/archive/benchmarks/efficiency-results-20261110.md)；此前[11-09原生版本](docs/archive/benchmarks/efficiency-results-20261109.md)和下面的六题报告保留为历史结果，各组独立比较。
 
 2026-09-29的[无额外输出/上下文预算生产配置实测](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/bench/harness_benchmark_20260929/reports-production/README.md)：ThinkFlow（91e4911）、Pi 0.87.1、OpenCode 1.18.33，官方DeepSeek Flash high，同六题各两次。三个harness的有效样本均12/12正常交付，总token分别3,845,627、1,397,532、1,732,556，平均105.38、54.62、59.90秒。**该旧版在六题中没有整体效率优势。**
 
@@ -302,7 +302,7 @@ ThinkFlow保留25次与stream重叠的文件操作，但协议恢复、测试修
 
 2026-10-02本地源码补齐解析失败的非正文诊断：固定错误类别、通道、阶段和确证的缓冲区相对位置；监视器过滤正文与秘密，原执行/恢复流程保持。19项parser、82项core、208项unittest及13项桌面Node测试通过，见[生产接力](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/docs/archive/handoffs/benchmark-production-handoff.md#非正文解析诊断--2026-10-02仅本地)。本次未调用模型或重跑基准，旧便携包未更新。
 
-[上一轮8K复测](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/bench/harness_benchmark_20260929/reports-rerun/README.md)、[原轮](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/bench/harness_benchmark_20260929/reports/summary.md)及[历史与源码核对](docs/benchmark-history-diagnosis.md)保留。这组六题不等于原GitHub前端/长篇小说任务，不能混算排名或据此否定旧案例。旧0.8便携包尚未包含后续源码修补。
+[上一轮8K复测](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/bench/harness_benchmark_20260929/reports-rerun/README.md)、[原轮](https://github.com/muxueqingze/xuxiang-thinkflow/blob/v0.11.0/bench/harness_benchmark_20260929/reports/summary.md)及[历史与源码核对](docs/archive/benchmarks/benchmark-history-diagnosis.md)保留。这组六题不等于原GitHub前端/长篇小说任务，不能混算排名或据此否定旧案例。旧0.8便携包尚未包含后续源码修补。
 
 历史 benchmark 材料保留，不能与新套题直接混算：
 

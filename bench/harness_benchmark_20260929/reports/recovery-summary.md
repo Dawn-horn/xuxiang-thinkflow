@@ -46,4 +46,4 @@
 
 原版核心为e49b717；协议修复与消融的源码指纹在完整记录的experiments/manifest内，消融另含脚本指纹。0f02aaa保留采纳可见性改动之前的修复核心；当前HEAD已采纳可见性，直接在当前HEAD运行message/attached不再等同于历史隐藏schema对照。复现实验必须先恢复对应源码与脚本指纹，使用新的实验目录；报告导出不调用模型。
 
-[诊断与修复说明](../../../docs/benchmark-debug-20260929.md) · [完整逐请求/逐轮记录](recovery-results.json)
+[诊断与修复说明](../../../docs/archive/benchmarks/benchmark-debug-20260929.md) · [完整逐请求/逐轮记录](recovery-results.json)

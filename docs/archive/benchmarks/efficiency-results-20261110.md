@@ -10,9 +10,9 @@
 
 工程执行能力新增了独立信息整批反馈、流中写入后直接检查、多行Python stdin与实际协议错误恢复；产物质量的证据是双方各6份完整交付。61.11%衡量token消耗，不是代码质量或模型能力的评分。
 
-三题的代码结构、错误定位、内存与检查质量另见[最终产物质量对比](reviews/artifact-quality-20261110.md)：核心功能相当，具体工程质量各有取舍，也记录了ThinkFlow产物的多余兼容和弱断言问题。
+三题的代码结构、错误定位、内存与检查质量另见[最终产物质量对比](../../reviews/artifact-quality-20261110.md)：核心功能相当，具体工程质量各有取舍，也记录了ThinkFlow产物的多余兼容和弱断言问题。
 
-后续按用户要求将协议与工程方法分层：协议在框架核心默认注入，推荐工程指引可自定义或关闭，桌面提供三种模式。这项配置改动的验证见[提示词分层审查](reviews/prompt-layers-20261110.md)；本页基准继续对应40dfa30，没有重写原计量。
+后续按用户要求将协议与工程方法分层：协议在框架核心默认注入，推荐工程指引可自定义或关闭，桌面提供三种模式。这项配置改动的验证见[提示词分层审查](../../reviews/prompt-layers-20261110.md)；本页基准继续对应40dfa30，没有重写原计量。
 
 ## 查出的主要问题
 
@@ -46,7 +46,7 @@ ThinkFlow全部取自`go-stream-final-20261110`（40dfa30）。Pi1.0.1全部取�
 
 ThinkFlow缓存输入至少减少86.16%。非缓存输入为72,198，Pi已报87,097；推理token已经包含在输出中，不重复相加。
 
-Pi receipt-r2的第5次请求ConnectError，没有HTTP状态或usage；另47次用量完整。未知请求保留未知，Pi数值作为下限，因此总token下降61.11%是保守下限。连接错误后Pi实际自动恢复，最后message_end/turn_end均为stop且完整交付；旧观察器的last_error残留导致原accepted=false。原始result保持，派生完成状态及依据见[独立验收](reviews/efficiency-final-20261110.md)。
+Pi receipt-r2的第5次请求ConnectError，没有HTTP状态或usage；另47次用量完整。未知请求保留未知，Pi数值作为下限，因此总token下降61.11%是保守下限。连接错误后Pi实际自动恢复，最后message_end/turn_end均为stop且完整交付；旧观察器的last_error残留导致原accepted=false。原始result保持，派生完成状态及依据见[独立验收](../../reviews/efficiency-final-20261110.md)。
 
 | 任务（每题两次合计） | TF请求 / Pi请求 | TF总token | Pi总token |
 |---|---:|---:|---:|
@@ -64,13 +64,13 @@ Pi receipt-r2的第5次请求ConnectError，没有HTTP状态或usage；另47次�
 
 ## 探索、计量与复核材料
 
-- [comparison.json](evidence/efficiency-20261110/comparison.json)：12份最终比较、逐请求原始usage数字、未知请求、配置/源码指纹、工具批次与原件hash。
-- [workspaces.json](evidence/efficiency-20261110/workspaces.json)：54份最终README/Python文件，保留UTF-8字节、换行与hash，作为惰性数据公开；不含模型思考或会话profile。
-- [exploration.json](evidence/efficiency-20261110/exploration.json)：18次探索任务和6次单请求回放。包括指引仍全native、text协议未收尾、缺导入、空响应与未闭合DSML等失败；没有用低值替换最终TF六份。
+- [comparison.json](../../evidence/efficiency-20261110/comparison.json)：12份最终比较、逐请求原始usage数字、未知请求、配置/源码指纹、工具批次与原件hash。
+- [workspaces.json](../../evidence/efficiency-20261110/workspaces.json)：54份最终README/Python文件，保留UTF-8字节、换行与hash，作为惰性数据公开；不含模型思考或会话profile。
+- [exploration.json](../../evidence/efficiency-20261110/exploration.json)：18次探索任务和6次单请求回放。包括指引仍全native、text协议未收尾、缺导入、空响应与未闭合DSML等失败；没有用低值替换最终TF六份。
 - 本阶段30次任务运行加6次单请求回放，共212次请求尝试，已报至少1,547,522token，1次usage未知。最终比较与探索互不重复记账；[上阶段28次记录](efficiency-results-20261109.md)单独保留。
-- [源码定向审查](reviews/efficiency-direction-20261109.md)与[最终12份实物/导出审查](reviews/efficiency-final-20261110.md)分别记录实现和交付依据。
+- [源码定向审查](../../reviews/efficiency-direction-20261109.md)与[最终12份实物/导出审查](../../reviews/efficiency-final-20261110.md)分别记录实现和交付依据。
 
-完整节点检查：parser19、core82、242项unittest通过，见[完整日志](evidence/efficiency-20261109/protocol-recovery-full.txt)。最后协议修正后仅复验直接相关的[23项runtime](evidence/efficiency-20261110/protocol-runtime.txt)、[14项provider wire](evidence/efficiency-20261110/provider-wire.txt)、[12项meter](evidence/efficiency-20261110/meter-metadata.txt)，均通过。桌面14项及配置往返独立通过；Pi观察器的真实事件回放见[记录](evidence/efficiency-20261110/pi-observer-recovery.json)。
+完整节点检查：parser19、core82、242项unittest通过，见[完整日志](../../evidence/efficiency-20261109/protocol-recovery-full.txt)。最后协议修正后仅复验直接相关的[23项runtime](../../evidence/efficiency-20261110/protocol-runtime.txt)、[14项provider wire](../../evidence/efficiency-20261110/provider-wire.txt)、[12项meter](../../evidence/efficiency-20261110/meter-metadata.txt)，均通过。桌面14项及配置往返独立通过；Pi观察器的真实事件回放见[记录](../../evidence/efficiency-20261110/pi-observer-recovery.json)。
 
 首次GitHub检查的唯一失败是浅克隆缺少历史基线2a4f4b8；CI checkout已改为拉取完整历史，让已有基线检查取得真实输入。没有跳过该检查或改变运行核心，最终状态见PR检查。
 

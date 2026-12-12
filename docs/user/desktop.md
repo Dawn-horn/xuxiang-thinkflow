@@ -2,13 +2,13 @@
 
 ## 使用
 
+本 Fork 可从[桌面源码](../../desktop/README.md)启动，也可以在 [Windows 便携目录](../../README-PORTABLE.md)中双击 `thinkflow-desktop.bat`。首次打开时选择工作区，按 `Ctrl+,` 填写模型、服务地址与密钥。使用预设时先启用目标预设，再为该来源填写密钥。
+
+上游 [GitHub Releases](https://github.com/muxueqingze/xuxiang-thinkflow/releases) 提供 Windows x64 安装程序和 ZIP，对应上游发布版本。安装程序默认安装到 `%LOCALAPPDATA%\Programs\ThinkFlow`，卸载时保留配置和会话。ZIP 完整解压后双击 `ThinkFlow.exe`。
+
+## 任务与会话
+
 当前任务计划需要您选择时，桌面显示“等待您回复”，并暂停已有队列。直接发送回答即可继续本次对话，先前排队的任务在回答处理完后继续。
-
-在 [GitHub Releases](https://github.com/muxueqingze/xuxiang-thinkflow/releases) 下载 Windows x64 的 `ThinkFlow-版本-Windows-x64-Setup.exe`，双击安装。默认安装到当前用户的 `%LOCALAPPDATA%\Programs\ThinkFlow`，可以在向导里更改目录。安装后从开始菜单打开「续想 ThinkFlow」。可在 Windows「设置 → 应用」卸载，配置和会话会保留。
-
-便携版下载 `ThinkFlow-版本-Windows-x64.zip`，完整解压后双击 `ThinkFlow.exe`。两种桌面包都自带应用所需的 Node.js 和 Python 运行时。具体项目的编译器和运行时按项目配置。首次打开时选择工作区，再在「设置 → 模型连接」填写兼容端点和模型。
-
-`tf-python` 使用包内 `resources/backend/python/python.exe` 独立执行，包含官方 CPython 3.12.10 embeddable 的标准库与扩展模块，可直接导入当前工作区的模块。需要项目虚拟环境或额外第三方包时，在启动桌面前将 `THINKFLOW_PYTHON` 设置为相应解释器路径。CLI 继续使用该变量或系统 `python`。
 
 - Enter 发送，Shift+Enter 换行，Ctrl+Enter 也可发送；中文输入法选词不会触发发送。运行中可选「补充当前 / 排队任务」，默认补充当前，Alt+Enter直接排队。
 - 补充在当前响应和完整工具批次结束后并入下一次请求；排队任务在当前任务结束后按顺序执行。后端持久接收最多20条待发输入，暂停同时作用于两种输入；停止、失败和重启后暂停，尚未送达的补充回归原位置的普通队列。可编辑或移除未开始的输入。
@@ -28,7 +28,7 @@
 - 模型端点可使用不需要key的本地服务。设置提供DeepSeek预设、与当前协议匹配的思考选项、模型列表与连接测试；后两项仅点击时调用已保存端点，连接测试有少量模型用量。保存本身不调用模型。
 - 会话导出为Markdown，单次导出上限1600万字符，超限会明确提示；完整展示对话仍在本机快照。界面只展示最近120条消息/500条账本，单条长消息显示末尾32000字符。压缩会摘录模型上下文、裁剪旧账本正文并保留摘要/hash，它不是完整文件历史归档。
 - 当前源码另存原始用户要求及附件展开后的执行输入，当前输入在压缩后完整保留。`request:N` 回取用户原话，`request:N:input` 回取包含冻结附件的提交时输入；原文和摘要状态随恢复、分支及配置切换保存。仅新记录的要求拥有引用，旧快照按原内容载入。0.9.0已包含该能力。
-- 当前源码将完整工具输出保存在会话快照旁的`.outputs`目录，支持按短回执引用及关键词回取；分支复制原文，取消/超时保留已收到的输出。Markdown导出提供回执到本地文件的索引。见[输出留存](output-recall-20261111.md)。
+- 当前源码将完整工具输出保存在会话快照旁的`.outputs`目录，支持按短回执引用及关键词回取；分支复制原文，取消/超时保留已收到的输出。Markdown导出提供回执到本地文件的索引。见[输出留存](../architecture/output-recall-20261111.md)。
 - 异常退出后存在不确定执行时，先核对文件，再点击「已核对，继续会话」。应用不会自动重放未知副作用。
 - 文件工具内存操作上限8 MiB，大文件读取返回有界截断，截断内容不能作为完整写入基线；不会因失败偷偷改走shell。
 - shell、Python、配置 command 和 image command 共用完整输出归档。stdout/stderr 内存各保留末尾8万字符，预览上限100万字符；`max_bash_output_chars<=0` 使用默认预览长度，原文仍完整保存。
@@ -48,7 +48,7 @@
 
 ## 数据
 
-数据位于 Electron 当前用户 `userData` 目录（Windows通常为 `%APPDATA%/thinkflow-desktop`）。`settings.json` 保存模型配置和系统加密后的密钥；`navigation.json` 记录最近20个工作区及上次会话；`data/workspaces/` 保存会话、输入回执、后端队列、附件快照、任务清单及文件变更记录。草稿、待确认提交与界面偏好在Electron本地存储中。普通任务及文件文本不会单独加密，不要把用户数据目录当公开源码上传。CLI历史与桌面独立。
+便携版桌面数据在包内的 `.thinkflow-home/desktop/`。其他模式使用 Electron 当前用户的 `userData` 目录。`settings.json` 保存模型配置和系统加密后的密钥，`navigation.json` 记录最近 20 个工作区及上次会话，`data/workspaces/` 保存会话、输入回执、后端队列、附件快照、任务清单及文件变更记录。草稿、待确认提交与界面偏好在 Electron 本地存储中。普通任务及文件文本不会单独加密，不要把用户数据目录当公开源码上传。CLI 历史与桌面独立。
 
 加密密钥绑定当前系统用户，复制到另一台电脑后可能需要重新填写。应用只防止通过界面回读API key，不承诺对有权读取本机进程/用户目录的管理员形成隔离。
 
@@ -66,7 +66,7 @@
 | 终端 | Ctrl+` |
 | 停止当前任务 | Esc（终端或菜单有自己的按键处理） |
 
-输入区左侧是文件引用和权限，右侧是上下文、模型、思考与发送。模型和权限点击后就地选择；有草稿时运行按钮切为加入队列，Esc 仍可停止。上下文浮层区分最近输入估算、当前保留消息和自动整理阈值。操作方式参考 [Codex 项目与会话](https://learn.chatgpt.com/docs/projects) 和 [快捷键](https://learn.chatgpt.com/docs/reference/commands)。
+输入区可以直接切换模型、权限和思考强度。快捷权限修改会立即影响全部工作区。运行中即使已有草稿，仍可点击停止。上下文浮层列出最近输入估算、当前保留消息和自动整理阈值。滑块调整整理条件，模型容量保持不变。交互参考见 [Codex 项目与会话](https://learn.chatgpt.com/docs/projects) 和 [快捷键](https://learn.chatgpt.com/docs/reference/commands)。
 
 ## 开发与构建
 
@@ -74,6 +74,17 @@
 python -m pip install -e .
 npm --prefix desktop ci
 npm run desktop
+```
+
+### Windows 便携目录
+
+在仓库根目录运行 `npm run desktop:build` 或 `npm --prefix desktop run package`。两条命令都生成 `release/ThinkFlow-Portable/`，包含 Python、Electron 和 MinGit。自选输出目录和迁移方式见[便携版说明](../../README-PORTABLE.md#从源码构建)。
+
+### 安装程序和 ZIP
+
+如需构建安装程序和 ZIP，在仓库根目录准备 PyInstaller 和 Inno Setup。
+
+```powershell
 python -m pip install pyinstaller
 winget install --id JRSoftware.InnoSetup --exact --scope user
 ```
@@ -81,19 +92,24 @@ winget install --id JRSoftware.InnoSetup --exact --scope user
 构建需要 Inno Setup 6.5 或更新的 6.x 版本。将 `ISCC.exe` 所在目录加入 PATH，或用 `THINKFLOW_ISCC` 指定编译器的完整路径。如果编译器的 `Languages/` 目录缺少 `ChineseSimplified.isl`，将 [Inno Setup 6.7.3 的简体中文翻译](https://raw.githubusercontent.com/jrsoftware/issrc/refs/tags/is-6_7_3/Files/Languages/Unofficial/ChineseSimplified.isl) 保存到该目录。
 
 ```powershell
-npm run desktop:build
+npm run desktop:installer
 ```
 
-每次构建在独立的 `artifacts/desktop-时间戳/` 下生成 `ThinkFlow-win32-x64/`、安装程序和便携 ZIP。`artifacts/latest-desktop.json` 记录最近一次完整构建的版本与三种产物路径。Python 服务入口为 `scripts/desktop_entry.py`，Electron 使用私有管道连接服务。
+该命令调用 `node scripts/desktop/build-desktop.cjs`。每次构建在独立的 `artifacts/desktop-时间戳/` 下生成 `ThinkFlow-win32-x64/`、安装程序和便携 ZIP。`artifacts/latest-desktop.json` 记录最近一次完整构建的版本与三种产物路径。Python 服务入口为 `scripts/desktop/desktop_entry.py`，Electron 使用私有管道连接服务。
 
 当前源码构建的安装目录与便携 ZIP 根目录包含 `THIRD-PARTY-NOTICES.txt`。其中按版本收录后端实际打入的 Python 依赖许可，列出终端原生组件的声明，以及 Electron、CPython 和 xterm.js 各自许可文件的位置。
 
-升级 pywinpty 时，按新 wheel 携带的终端二进制和对应的 Cargo.lock 更新[终端组件许可原文](../scripts/desktop/licenses/terminal-components.txt)。这些原生组件的上游声明独立于 wheel 自身的许可证。
+安装程序和 ZIP 中的 `tf-python` 使用 `resources/backend/python/python.exe`，可导入当前工作区的模块。如需项目虚拟环境，可在启动桌面前将 `THINKFLOW_PYTHON` 设为相应解释器路径。
+
+升级 pywinpty 时，按新 wheel 携带的终端二进制和对应的 Cargo.lock 更新[终端组件许可原文](../../scripts/desktop/licenses/terminal-components.txt)。这些原生组件的上游声明独立于 wheel 自身的许可证。
 
 构建会下载并校验官方 Python embeddable ZIP，复用缓存为 `artifacts/build-inputs/python-3.12.10-embed-amd64.zip`，这是保留的构建输入。离线构建可预先把同名官方文件放到该目录。工具运行时完整解包到后端的 `python/`，保留官方 `._pth` 隔离设置和许可证；stdin 入口使用命令行 UTF-8 开关并显式加入工作区导入路径。它不安装 pip/Tk；项目第三方依赖使用上面的解释器覆盖。构建不修改系统 PATH。
 
+### 验证
+
 ```powershell
 python -B tests/run_all.py
+python -B tests/run_all.py --sandbox
 npm --prefix desktop test
 npm --prefix desktop run test:smoke
 npm --prefix desktop run test:ux
@@ -111,4 +127,4 @@ node desktop/tests/electron-workbench.cjs --packaged
 
 OpenAI 兼容接口的“输出 token 上限”默认留空，保存为 `null`，发送请求时省略 `max_tokens`，不另加客户端输出额度；已有配置中的显式正整数仍会保留。CLI 配置同样支持 `null`，`--max-tokens 0` 可清除已有输出额度。Anthropic 协议必须给出正整数，切换时需要明确填写，程序不会猜一个上限。
 
-这只改变客户端请求，不改变服务商自身容量和省略参数时的默认值。更新到0.9.0桌面包可使用上述配置。
+该设置只改变客户端请求。服务商自身容量和省略参数时的默认值保持不变。

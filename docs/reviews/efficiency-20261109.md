@@ -1,5 +1,7 @@
 # 效率改进定向审查 · 2026-11-09
 
+> 本文引用的 `bench/efficiency_20261011/artifacts/` 是当时的本地实验目录，原始产物未随仓库分发。公开结果见[当日基准报告](../archive/benchmarks/efficiency-results-20261109.md)。
+
 ## 问题与收口状态
 
 - **P2，已修复并独立复核：压缩前去重丢失唯一正文。** 原路径先注入成功回执、按旧 reasoning 去重，再压缩历史；小保留窗下唯一正文消失，记录已标记 injected。最终代码改为先压缩再注入，并删除 run 入口提前注入。独立使用 MockTransport 捕获实际 run('continue') 请求：`max_messages=1, keep_recent_messages=1`、只有旧 reasoning 保存的 pending write 正文完整存在于最终请求。没有新增缓存层。
@@ -15,7 +17,7 @@ Go自有UA、同会话稳定header、to_snapshot/load_snapshot恢复session已�
 
 ## 真实产物和计量
 
-主要复核样本：[r2 receipt result](../../bench/efficiency_20261011/artifacts/go-efficiency-20261109-r2/receipt_package-thinkflow-r1/result.json)、[harness事件和回执](../../bench/efficiency_20261011/artifacts/go-efficiency-20261109-r2/receipt_package-thinkflow-r1/harness.json)、[原始usage](../../bench/efficiency_20261011/artifacts/go-efficiency-20261109-r2/receipt_package-thinkflow-r1/meter.json)。目录中 job 的 `-r1` 表示该实验内第一次重复，实验批次实际是 r2。
+主要复核样本位于 `go-efficiency-20261109-r2/receipt_package-thinkflow-r1/`，包括判题结果 `result.json`、事件与回执 `harness.json`、原始用量 `meter.json`。目录中 job 的 `-r1` 表示该实验内第一次重复，实验批次实际是 r2。
 
 亲读最终 model.py、cli.py，并独立子进程执行 `python -B public_tests.py`，1项通过。装置隐藏判题8/8；原始工具回执包含公开1项和附加21项通过。产物通过与效率不通过应分别报告。
 
@@ -76,7 +78,7 @@ DSML在DeepSeek END_TURN收口时检查已剥离tf块、排除Markdown围栏的�
 
 ## 最终冻结批次：receipt样本
 
-样本来源为[go-lazy-tools-20261109/receipt_package-thinkflow-r1](../../bench/efficiency_20261011/artifacts/go-lazy-tools-20261109/receipt_package-thinkflow-r1/result.json)。亲读最终model.py、cli.py及__init__.py，独立执行`python -B public_tests.py`：1项OK、exit 0。原始harness回执包含`python public_tests.py && python extra_tests.py`成功输出，分别1项和18项OK，exit 0；最终收尾文本中的文件清单和检查声明与实物及回执一致，无DSML残片。隐藏判题8/8、公开测试未改。此次产物定向核对未发现确定问题。
+样本来源为 `go-lazy-tools-20261109/receipt_package-thinkflow-r1/result.json`。亲读最终model.py、cli.py及__init__.py，独立执行`python -B public_tests.py`：1项OK、exit 0。原始harness回执包含`python public_tests.py && python extra_tests.py`成功输出，分别1项和18项OK，exit 0；最终收尾文本中的文件清单和检查声明与实物及回执一致，无DSML残片。隐藏判题8/8、公开测试未改。此次产物定向核对未发现确定问题。
 
 逐条原始usage复算如下，与result.json和meter.json逐项一致：
 
@@ -108,7 +110,7 @@ frame计量独立复算：输入297127、缓存259584、未缓存37543、输出2
 
 ## 最终交付组：go-recovery-20261109
 
-最终比较只取[go-recovery-20261109](../../bench/efficiency_20261011/artifacts/go-recovery-20261109)的三题，与[go-efficiency-20261109-r1](../../bench/efficiency_20261011/artifacts/go-efficiency-20261109-r1)固定baseline/Pi三题对照，不用上一批较低值替换最终样本。
+最终比较只取 `go-recovery-20261109` 的三题，与 `go-efficiency-20261109-r1` 固定baseline/Pi三题对照，不用上一批较低值替换最终样本。
 
 亲读最终receipt的model/cli/init、frame的decoder、pricing的pricing/checkout/reporting。三题各独立执行`python -B public_tests.py`，均1项OK；frame的30项附加测试还独立用无管道命令复跑通过。原始回执及最终可见收尾一致：receipt修复自测缺失导入后21项OK并完成10,000记录检查；frame修复自测期望后30项OK，另有400个有效流和1,500个垃圾流检查成功输出；pricing纠正附加算术期望后集中检查成功。receipt使用more、frame使用findstr的shell管道本身不证明测试退出状态，因此同时核对了原始明确OK输出，frame另以独立无管道运行交叉确认。三题均隐藏8/8、accepted=true、completed，无未完成的收尾残片。
 

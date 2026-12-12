@@ -31,14 +31,14 @@
 
 旧方案遗漏归一/排序、逐行舍入和负值检查；两份新版产物满足这些要求。保留必要要求增加了输入，真实请求次数也没有一致下降，故本轮结论是压缩后的任务保真改善。未重跑Pi或完整长任务，本轮数据不更新历史61.11%的效率结果。
 
-原始用量、工具顺序、四份产物源码和判题见[机器证据](evidence/long-context-20261110.json)。最初本机保存凭据过期造成4次401，复用已有有效凭据后完成对照；[鉴权失败记录](evidence/long-context-20261110-auth-blocked.json)单独保留，不算模型质量样本。
+原始用量、工具顺序、四份产物源码和判题见[机器证据](../evidence/long-context-20261110.json)。最初本机保存凭据过期造成4次401，复用已有有效凭据后完成对照；[鉴权失败记录](../evidence/long-context-20261110-auth-blocked.json)单独保留，不算模型质量样本。
 
 ## 运行验证
 
 - `python -B tests/run_all.py`：parser 19、core 82、unittest 259项通过，约172秒。
 - 新增8项离线回归覆盖长要求中部、重复压缩、真实修订与工具观察区分、附件原文、磁盘恢复与fork、两种provider、信息合批和命令身份。
 - 独立验收发现原生recall只返回`recall ok`的P1；加入内容反馈分支后，两种provider实际消息断言与独立原失败路径均通过。随后修正未压缩时显式load_tools开放recall被默认过滤覆盖的问题，同一接口检查再次通过；全套结果早于这两处小修，GitHub CI验证最终提交。
-- 独立使用真实DesktopService/AgentLoop和mock HTTP走完附件提交、压缩、分支、配置切换、恢复、新会话；100次连续压缩和300次混合历史/JSON恢复检查通过。详见[定向验收](reviews/long-context-20261110.md)。
+- 独立使用真实DesktopService/AgentLoop和mock HTTP走完附件提交、压缩、分支、配置切换、恢复、新会话；100次连续压缩和300次混合历史/JSON恢复检查通过。详见[定向验收](../reviews/long-context-20261110.md)。
 
 ## 复现与保留
 

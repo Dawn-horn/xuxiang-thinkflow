@@ -12,7 +12,7 @@
 |---|---|
 | 报告问题 | [问题反馈](https://github.com/muxueqingze/xuxiang-thinkflow/issues/new?template=bug_report.yml)：版本、运行环境、实际与预期结果，能复现的步骤 |
 | 提出改进或贡献方向 | [改进建议](https://github.com/muxueqingze/xuxiang-thinkflow/issues/new?template=feature_request.yml)：具体使用场景、当前限制和希望达到的效果；实现方案选填 |
-| 询问安装、配置或用法 | 先看[使用说明](README.md)与[配置指南](docs/configuration.md)，仍有疑问可发[使用提问](https://github.com/muxueqingze/xuxiang-thinkflow/issues/new?template=question.yml) |
+| 询问安装、配置或用法 | 先看[使用说明](README.md)与[配置指南](docs/user/configuration.md)，仍有疑问可发[使用提问](https://github.com/muxueqingze/xuxiang-thinkflow/issues/new?template=question.yml) |
 | 报告可利用漏洞或密钥泄露 | 使用[私密漏洞报告](https://github.com/muxueqingze/xuxiang-thinkflow/security/advisories/new)，范围见[安全策略](SECURITY.md) |
 
 中文或英文均可。提交前搜一下现有[问题与PR](https://github.com/muxueqingze/xuxiang-thinkflow/issues)，相关补充留在同一讨论里。公开日志只放与问题有关的片段，去掉密钥和个人会话内容。没有合适表单时也可以直接创建空白Issue。
@@ -24,8 +24,8 @@
 | 贡献方向 | 实现与说明入口 |
 |---|---|
 | 工具调用、模型适配、执行效率 | [AgentLoop](src/agent_loop.py)、[工具注册表](src/tool_registry.py)、[协议](PROTOCOL.md) |
-| 上下文、压缩、会话与恢复 | [ConversationContext](src/conversation.py)、[SessionStore](src/session.py)、[配置与SDK](docs/configuration.md) |
-| CLI与桌面交互 | [CLI指南](docs/cli-interaction.md)、[桌面开发](desktop/README.md)；共享视觉入口是[styles.css](desktop/renderer/styles.css) |
+| 上下文、压缩、会话与恢复 | [ConversationContext](src/conversation.py)、[SessionStore](src/session.py)、[配置与SDK](docs/user/configuration.md) |
+| CLI与桌面交互 | [CLI指南](docs/user/cli-interaction.md)、[桌面开发](desktop/README.md)；共享视觉入口是[styles.css](desktop/renderer/styles.css) |
 | 任务质量与效率对照 | [现有评测入口](bench/efficiency_20261011/README.md)；先核对产物，再比较完整任务的请求与用量 |
 
 已明确范围、欢迎协助的问题会标记为 [help wanted](https://github.com/muxueqingze/xuxiang-thinkflow/labels/help%20wanted)。[good first issue](https://github.com/muxueqingze/xuxiang-thinkflow/labels/good%20first%20issue)用于入口、范围和预期结果都已写清的小任务。
@@ -39,9 +39,9 @@ python -m pip install -e .
 python run.py --help
 ```
 
-可以使用已有的项目虚拟环境。只运行帮助、配置命令和本地回归不需要模型key；实际模型任务按[配置指南](docs/configuration.md)设置。
+可以使用已有的项目虚拟环境。只运行帮助、配置命令和本地回归不需要模型key；实际模型任务按[配置指南](docs/user/configuration.md)设置。
 
-桌面源码开发需要Node.js **22.12+**，启动、隔离开发数据与现有交互脚本统一见[桌面开发入口](desktop/README.md)。桌面安装包的构建依赖见[开发与构建](docs/desktop.md#开发与构建)，普通贡献无需先打安装包。
+桌面源码开发需要Node.js **22.12+**，启动、隔离开发数据与现有交互脚本统一见[桌面开发入口](desktop/README.md)。桌面安装包的构建依赖见[开发与构建](docs/user/desktop.md#开发与构建)，普通贡献无需先打安装包。
 
 按修改的行为选择验证，PR记录实际命令和结果：
 

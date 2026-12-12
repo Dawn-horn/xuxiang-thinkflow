@@ -35,4 +35,4 @@ repair_routes-thinkflow-r2因父进程GBK stdout不能编码U+FFFD而被run.py�
 
 10/25的TF-01（可选delivery授权/取消）、TF-02（失败验收被纯文本完成覆盖）、TF-03（同帧后续解析错误吞掉合法命令）仍为未关闭项；原报告及完整8个小文件归[20261025-pending](../../reviews/20261025-pending/report.md)。本次只保全待办和复现输入，不恢复暂停研发、不执行探针、不声明修复。复现时显式使用项目temp下的新隔离目录，不能写回已列入本轮退役work。
 
-2026-11-09已按主人要求恢复效率开发，TF-03修复并定向复核；TF-01/TF-02保持原待办。最新源码、Go/Pi对照和所有探索见[本轮报告](../../efficiency-results-20261109.md)，当前状态统一见[效率接力](efficiency-handoff.md)。
+2026-11-09已按主人要求恢复效率开发，TF-03修复并定向复核；TF-01/TF-02保持原待办。最新源码、Go/Pi对照和所有探索见[本轮报告](../benchmarks/efficiency-results-20261109.md)，当前状态统一见[效率接力](efficiency-handoff.md)。

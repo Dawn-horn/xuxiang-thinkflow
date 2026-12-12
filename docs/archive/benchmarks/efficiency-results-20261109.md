@@ -39,11 +39,11 @@
 - **修实际恢复缺陷。** 同一SSE片段后部格式错误不再吞掉先前合法命令；DeepSeek把DSML控制尾返回成正文时进入原协议错误反馈，不执行残片。旧3次连续失败硬阈值改为默认null，显式数字预算保留，版本冲突仍由模型读回解决。
 - **撤出未发布的verify版本门禁。** 验证继续使用实际命令、结果和项目现有检查。没有新增强制验收流程。Go使用自有UA与稳定会话标识，Python编码环境正常透传。
 
-旧基线保留其原3次连续失败阈值，三题均未触发；当前默认没有该阈值，最终worker记录有效值null。现有时间/轮数配置、取消、不确定副作用停止机制保持。完整差异可在当前分支查看；代码定位见[代码地图](代码地图.md)。
+旧基线保留其原3次连续失败阈值，三题均未触发；当前默认没有该阈值，最终worker记录有效值null。现有时间/轮数配置、取消、不确定副作用停止机制保持。完整差异可在当前分支查看；代码定位见[代码地图](../../代码地图.md)。
 
 ## 所有探索均保留
 
-以下目录均在`bench/efficiency_20261011/artifacts/`。完整28条实验状态、所有已报用量和9份最终比较的逐请求原始usage在[comparison.json](evidence/efficiency-20261109/comparison.json)。表中“交付”还核对运行终态和实际检查，不只看隐藏评分。
+以下目录均在`bench/efficiency_20261011/artifacts/`。完整28条实验状态、所有已报用量和9份最终比较的逐请求原始usage在[comparison.json](../../evidence/efficiency-20261109/comparison.json)。表中“交付”还核对运行终态和实际检查，不只看隐藏评分。
 
 | 实验目录 | 结果及用途 |
 |---|---|
@@ -60,12 +60,12 @@
 
 ## 验证、证据与保留项
 
-- 完整节点：parser19、core82及238项unittest通过，日志[final-lazy-python.txt](evidence/efficiency-20261109/final-lazy-python.txt)。后续失败预算小修只复验直接影响的[13项budget](evidence/efficiency-20261109/optional-recovery-budget.txt)和[28项harness](evidence/efficiency-20261109/harness-recovery-budget.txt)，均通过。桌面原有13项检查通过，本轮没有界面改动。
-- 独立审查：[efficiency-20261109.md](reviews/efficiency-20261109.md)。覆盖实际文件/子进程、压缩后正文恢复、按需工具加载/快照、Python取消/授权、协议恢复、失败预算及最终产物/计量。
+- 完整节点：parser19、core82及238项unittest通过，日志[final-lazy-python.txt](../../evidence/efficiency-20261109/final-lazy-python.txt)。后续失败预算小修只复验直接影响的[13项budget](../../evidence/efficiency-20261109/optional-recovery-budget.txt)和[28项harness](../../evidence/efficiency-20261109/harness-recovery-budget.txt)，均通过。桌面原有13项检查通过，本轮没有界面改动。
+- 独立审查：[efficiency-20261109.md](../../reviews/efficiency-20261109.md)。覆盖实际文件/子进程、压缩后正文恢复、按需工具加载/快照、Python取消/授权、协议恢复、失败预算及最终产物/计量。
 - 原始工作区、meter、events、harness、stdout、result、冻结manifest留在各实验目录；原始模型输出仅本地ignored保留，正式证据只收录必要指标。`comparison.json`保存最终冻结源码指纹及逐请求usage。
 - 本轮隔离profile、生成缓存已回收，清单在同一evidence目录；测试进程已退出。基线archive是后续复现输入，继续保留。接手前工作树备份在`.git/thinkflow-pending-20261109.patch`与`.zip`。
 - 无新增依赖、PATH或Codex登录改动；key只用于进程环境/内存，没有进入Git。源码与文档本地交付，旧Windows便携包保持原构建内容。
 
-当前下一步是针对frame的自建检查修订和原生逐步调用成本继续观察。Pi仍是更省量的实际参照。可选delivery的旧TF-01/TF-02保持原待办，见[既有审查](reviews/20261025-pending/report.md)；本轮只处理与当前执行/缓存目标直接有关的修改。
+当前下一步是针对frame的自建检查修订和原生逐步调用成本继续观察。Pi仍是更省量的实际参照。可选delivery的旧TF-01/TF-02保持原待办，见[既有审查](../../reviews/20261025-pending/report.md)；本轮只处理与当前执行/缓存目标直接有关的修改。
 
-供应商契约参考：[OpenCode Go](https://opencode.ai/docs/console/go/)、[DeepSeek thinking mode](https://api-docs.deepseek.com/guides/thinking_mode/)。本机Pi来自`@earendil-works/pi-coding-agent` 1.0.1，实际CLI及默认read/bash/edit/write工具参与对照，装置见[README](../bench/efficiency_20261011/README.md)。
+供应商契约参考：[OpenCode Go](https://opencode.ai/docs/console/go/)、[DeepSeek thinking mode](https://api-docs.deepseek.com/guides/thinking_mode/)。本机Pi来自`@earendil-works/pi-coding-agent` 1.0.1，实际CLI及默认read/bash/edit/write工具参与对照，装置见[README](../../../bench/efficiency_20261011/README.md)。

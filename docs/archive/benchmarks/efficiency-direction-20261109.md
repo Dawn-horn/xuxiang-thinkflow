@@ -12,7 +12,7 @@
 
 ## 当前缓存花在哪里
 
-数据来自最终`go-recovery-20261109`和同模型Pi组`go-efficiency-20261109-r1`，逐回合明细在[direction-analysis.json](evidence/efficiency-20261109/direction-analysis.json)。这是现有请求的离线分类，不是新基准。
+数据来自最终`go-recovery-20261109`和同模型Pi组`go-efficiency-20261109-r1`，逐回合明细在[direction-analysis.json](../../evidence/efficiency-20261109/direction-analysis.json)。这是现有请求的离线分类，不是新基准。
 
 | 指标 | ThinkFlow | Pi |
 |---|---:|---:|
@@ -38,7 +38,7 @@ native失败结果目前只格式化一次，回执注入标记正常，没有�
 
 ## 为什么以前能省很多
 
-旧95.8%有真实缓存数字：[早期快照](../bench/reproducible_agent_efficiency/usage_compare_report.latest.md)中，ThinkFlow为7次请求、92,672缓存token，Claude Code为104次请求、2,231,040缓存token。缓存减少95.85%；总token减少93.16%。
+旧95.8%有真实缓存数字：[早期快照](../../../bench/reproducible_agent_efficiency/usage_compare_report.latest.md)中，ThinkFlow为7次请求、92,672缓存token，Claude Code为104次请求、2,231,040缓存token。缓存减少95.85%；总token减少93.16%。
 
 旧快照中ThinkFlow第二轮一次输出26,174 token、执行28条命令；七轮传统工具调用均为0。它确实表现出了“大段生成中连续做事，少回到模型入口”的形态。当前最终工程组流式操作为0，对手又是已经会原生批量调用的Pi，运行形态和对照对象都变了。
 
@@ -88,7 +88,7 @@ native失败结果目前只格式化一次，回执注入标记正常，没有�
 
 通过已保存的三条回执重建pricing第二请求，messages SHA256与原meter完全一致。三次单请求回放分别得到正文DSML、正常tf-read、空正文；空正文响应的delta仅有content/reasoning_content/role，没有tool_calls，供应商仍返回stop及110输出token。代码把这种无正文、无执行的结束当正常完成，是已确认的运行错误。修复仅将其接入已有TOOL_FAILED反馈，并保留原始计量；没有引入额外重试层。供应商为何产生空正文，内部原因未观测。
 
-单题结构观察仍用修复前源码，pricing最终7请求/53323token通过；它用于诊断，未替换失败样本。当前60a0087重新冻结做完整对照。现有源码的原生开关、桌面保存链、profile切换提示、空响应及真实thinking写入不误报已独立复核，见[审查](reviews/efficiency-direction-20261109.md)。
+单题结构观察仍用修复前源码，pricing最终7请求/53323token通过；它用于诊断，未替换失败样本。当前60a0087重新冻结做完整对照。现有源码的原生开关、桌面保存链、profile切换提示、空响应及真实thinking写入不误报已独立复核，见[审查](../../reviews/efficiency-direction-20261109.md)。
 
 ## 成熟harness中实际借鉴的部分
 
@@ -104,6 +104,6 @@ Pi证据来自实际参赛安装的pi-agent-core agent-loop与pi-coding-agent re
 
 60a0087候选两次重复中，pricing-r1又出现另一种实际响应：未闭合的DSML calls/invoke开头后接普通read标签（146正文字符），没有原生调用也没有canonical命令；2轮/2905token、3/8失败。它不是空响应，原先只匹配闭合尾的检测漏掉了控制开头。后续修正识别独立行上的DSML控制标记，仍排除代码围栏和已完成文件块，不执行DSML或普通read标签。
 
-同时用相同messages显式传tool_choice=none回放三次，均返回canonical tf-read，总6603token。DeepSeek官方说明none是禁止原生调用、生成消息的模式，未传tools时其默认也应是none；本次针对Go明确传递该意图。回放header并不全相同，三个成功观察没有单独证明因果。整组修后TF样本会再次验证，Pi完整参照继续复用。所有回放与原失败保存在[探索证据](evidence/efficiency-20261110/exploration.json)。
+同时用相同messages显式传tool_choice=none回放三次，均返回canonical tf-read，总6603token。DeepSeek官方说明none是禁止原生调用、生成消息的模式，未传tools时其默认也应是none；本次针对Go明确传递该意图。回放header并不全相同，三个成功观察没有单独证明因果。整组修后TF样本会再次验证，Pi完整参照继续复用。所有回放与原失败保存在[探索证据](../../evidence/efficiency-20261110/exploration.json)。
 
 最终收口：40dfa30的六份TF全部独立交付验收通过；与六份Pi相比，请求34对48，总token178804对至少459820，达到本组低于Pi目标。完整失败、恢复与已报用量下限见[结果报告](efficiency-results-20261110.md)。

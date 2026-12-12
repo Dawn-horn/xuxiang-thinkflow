@@ -46,9 +46,9 @@ thinkflow --system-prompt my-guidance.md
 
 ## 桌面设置
 
-常用连接、模型、思考、权限及工程指引继续使用表单。「更多运行配置」编辑一个JSON对象，可配置：
+按 `Ctrl+,` 打开设置，搜索名称或参数路径。模型连接、思考、权限及工程指引可在相应分类中修改。会话记忆权限与外观即时保存，其他设置的生效时间见[设置说明](../../README-PORTABLE.md#桌面设置与生效时间)。
 
-`compaction`、`context`、`interfaces`、`tool_protocol`、`max_read_chars`、`max_retries`、`retry_backoff_seconds`、`max_auto_continues`、`max_consecutive_failures`、`delivery_verify`、`auto_verify_runnable_artifacts`、`max_delivery_fix_attempts`、`native_tools`、`disabled_native_tools`、`prompt_cache_key`、`anthropic_prompt_cache`。
+「高级配置」直接编辑与运行参数表单同步的 JSON 对象。模型和搜索密钥请在专用密码框填写。
 
 例如：
 
@@ -70,7 +70,7 @@ thinkflow --system-prompt my-guidance.md
 
 提示缓存选项默认关闭，可按供应商或网关支持的字段启用。
 
-CLI 可在命名配置中为不同端点设置缓存。单端点可直接在配置顶层设置。桌面端在「更多运行配置」里编辑，切换端点时沿用这组设置。
+CLI 可在命名配置中为不同端点设置缓存。单端点可直接在配置顶层设置。桌面端在「缓存与用量」里编辑，切换端点时沿用这组设置。
 
 ```json
 {
@@ -142,7 +142,7 @@ asyncio.run(main())
 
 只用内存配置时直接传dict给create_agent；宿主需要事件时传`event_sink`，需要授权交互时传`approval_handler`。自定义工具通过现有ToolRegistry注册，声明flow及risk，沿用现有信息合批和回执链。无需新建一套插件执行器。
 
-要把工具和技能交给其他 CLI 或桌面用户复用，可将包目录列在 `interfaces.plugins`。[插件清单和完整示例](plugins.md)
+要把工具和技能交给其他 CLI 或桌面用户复用，可将包目录列在 `interfaces.plugins`。[插件清单和完整示例](../development/plugins.md)
 
 运行中补充可传 `steering_source`：这是一个无参数异步函数，返回待补充输入列表，每项含 `prompt`（实际执行输入）与可选 `user_request`（用户原话，省略时与prompt一致）。宿主拥有队列；框架只在当前响应及全部工具结算后取出补充，原文进入历史和request引用，随后发出 `steering_applied` 事件。空列表不增加模型请求。取消、错误或预算停止前未取出的输入仍由宿主处理；当前任务与补充在压缩中一并保留原文。
 
@@ -177,10 +177,10 @@ await agent.run("生成只含一行 ready 的 release.txt，使用 LF 换行。"
 
 普通 CLI 或桌面会话中，多步骤任务可以要求模型用现有任务计划记录要做的检查，完成项引用真实工具回执。没有计划、工具调用或宿主验收条件时，一句普通正文仍可能被模型当作最终答复。
 
-## 本轮依据与验证
+## 上游实现依据与验证记录
 
 2026-11-11固定核对Pi提交`682c7b93`：借鉴[设置分层](https://github.com/earendil-works/pi/blob/682c7b93ce3e0a52b579c2b65b4c06bb392e7180/packages/coding-agent/src/core/settings-manager.ts#L65)与[显式SDK装配](https://github.com/earendil-works/pi/blob/682c7b93ce3e0a52b579c2b65b4c06bb392e7180/packages/coding-agent/src/core/sdk.ts#L48)。Pi的资源集合及扩展热重载另有生命周期规则，本轮复用ThinkFlow现有工具入口。
 
-完整本地parser/core及291项unittest通过，桌面15项测试通过；实际Electron验证编辑、错误保留、保存、重启及恢复默认。独立验收复核配置层级、运行中/空闲配置切换、实际请求预算和完整工具批次，并修复预算压缩后的账本起点偏移。[独立报告](reviews/configuration-20261111.md)。另从独立临时wheel实际导入公开SDK、注册并执行自定义工具、运行包内配置CLI，均通过；wheel与构建副本当轮清理，[包验证记录](evidence/configuration-package-20261111.json)。本轮未调用付费模型，不更新历史Pi对照比例；完整长任务策略对照沿[接力](archive/handoffs/efficiency-handoff.md)继续。
+完整本地parser/core及291项unittest通过，桌面15项测试通过；实际Electron验证编辑、错误保留、保存、重启及恢复默认。独立验收复核配置层级、运行中/空闲配置切换、实际请求预算和完整工具批次，并修复预算压缩后的账本起点偏移。[独立报告](../reviews/configuration-20261111.md)。另从独立临时wheel实际导入公开SDK、注册并执行自定义工具、运行包内配置CLI，均通过；wheel与构建副本当轮清理，[包验证记录](../evidence/configuration-package-20261111.json)。本轮未调用付费模型，不更新历史Pi对照比例；完整长任务策略对照沿[接力](../archive/handoffs/efficiency-handoff.md)继续。
 
-随后按 Pro 报告接通持久化、工具真实分发、跨协议投影和准确请求计量，验证见[本轮记录](reviews/pro-implementation-20261111.md)。
+随后按 Pro 报告接通持久化、工具真实分发、跨协议投影和准确请求计量，验证见[本轮记录](../reviews/pro-implementation-20261111.md)。

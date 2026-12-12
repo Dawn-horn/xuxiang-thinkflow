@@ -38,15 +38,15 @@ npm 包提供 `thinkflow` 和 `xuxiang` 两个 CLI 命令，不安装 Electron�
 | 列表耗时 | 532.005 ms | 6.711 ms |
 | 列表读取完整快照次数 | 24 | 0 |
 
-恢复后的消息、完整展示历史和全部回执逐项一致。这是本地存储和界面等待的收益，模型请求数保持不变。复现入口 `bench/persistence_20261111/run.py`；[基线](evidence/persistence-20261111-before.json)与[新实现](evidence/persistence-20261111-after.json)保存完整计量。
+恢复后的消息、完整展示历史和全部回执逐项一致。这是本地存储和界面等待的收益，模型请求数保持不变。复现入口 `bench/persistence_20261111/run.py`；[基线](../../evidence/persistence-20261111-before.json)与[新实现](../../evidence/persistence-20261111-after.json)保存完整计量。
 
 ## 验证入口
 
 本地完整集合执行346项，首次检查发现旧Anthropic用量夹具缺少内容块index/start/stop，以及PID文件创建早于写完的测试时序；另修正配置CLI测试按GBK读取UTF-8输出。修正夹具后4项原失败/直接影响检查通过；桌面Node 15项通过，最终完整集合由GitHub CI运行。F11/F12的独立验收已收口。
 
-- [API 内容块接收与回传](reviews/anthropic-roundtrip-20261111.md)
-- [本轮独立运行时验收](reviews/release-runtime-quality-20261111.md)
-- [前一轮执行与消息改动](reviews/pro-implementation-20261111.md)
-- [桌面安装、数据位置和构建](desktop.md)
+- [API 内容块接收与回传](../../reviews/anthropic-roundtrip-20261111.md)
+- [本轮独立运行时验收](../../reviews/release-runtime-quality-20261111.md)
+- [前一轮执行与消息改动](../../reviews/pro-implementation-20261111.md)
+- [桌面安装、数据位置和构建](../../user/desktop.md)
 
-本轮发布验证使用隔离目录和本地 SSE 服务；既有用户桌面实例与登录保持。完整长任务与 Pi 的新对照另按[效率接力](archive/handoffs/efficiency-handoff.md)推进。
+本轮发布验证使用隔离目录和本地 SSE 服务；既有用户桌面实例与登录保持。完整长任务与 Pi 的新对照另按[效率接力](../handoffs/efficiency-handoff.md)推进。

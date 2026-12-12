@@ -25,7 +25,7 @@
 | 同样早停，按字节验收 | 1 | 3 | 2 | 一次缺项反馈后实际写入，文件正确 |
 | 正常生成，按字节验收 | 0 | 2 | 1 | 模型写入并读取，首验通过 |
 
-一次缺项反馈可以引出多轮正常工具调用。满足验收时，框架直接结束。确定性回归另覆盖续写预算、运行中用户取消原任务、计划等待用户、两种协议的读取回执以及复用会话。入口为 `python -B -m unittest discover -s tests -p test_stream_completion_regression.py`。[SDK 用法](../configuration.md#固定任务的收尾验收)
+一次缺项反馈可以引出多轮正常工具调用。满足验收时，框架直接结束。确定性回归另覆盖续写预算、运行中用户取消原任务、计划等待用户、两种协议的读取回执以及复用会话。入口为 `python -B -m unittest discover -s tests -p test_stream_completion_regression.py`。[SDK 用法](../user/configuration.md#固定任务的收尾验收)
 
 ## 可预测文件操作的同轮交付
 

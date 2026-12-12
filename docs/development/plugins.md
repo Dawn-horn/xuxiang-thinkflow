@@ -64,4 +64,4 @@ print(json.dumps({
 - 每次调用输入一个 UTF-8 JSON 对象；标准输出提供结果，退出码和标准错误进入实际回执。可选 `timeout_seconds` 默认 120 秒，取消与输出截取沿用现有执行器。插件代码运行于本机，启用的目录应来自您信任的作者。
 - 包可附带 `skills/<名称>/SKILL.md`，也可仅分发技能。启用技能发现时走现有的索引、命名优先级与按需读取机制，技能正文不会自动加入系统提示。
 
-需要进程内异步处理器、动态描述或调用 ID 的 Python 宿主，可以继续使用 SDK 的 `ToolSpec` 和 `ToolRegistry`。[SDK 工具示例](configuration.md)
+需要进程内异步处理器、动态描述或调用 ID 的 Python 宿主，可以继续使用 SDK 的 `ToolSpec` 和 `ToolRegistry`。[SDK 工具示例](../user/configuration.md)

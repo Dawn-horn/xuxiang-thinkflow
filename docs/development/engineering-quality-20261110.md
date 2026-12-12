@@ -15,7 +15,7 @@
 
 ## 提炼到可选工程指引的原则
 
-来源是本项目的最小必要信息与连续执行原则、公共工程规范的按任务加载/代码地图/单一职责，以及[12份最终产物质量对比](reviews/artifact-quality-20261110.md)中的具体问题。
+来源是本项目的最小必要信息与连续执行原则、公共工程规范的按任务加载/代码地图/单一职责，以及[12份最终产物质量对比](../reviews/artifact-quality-20261110.md)中的具体问题。
 
 | 原则 | 具体做法 | 对应收益 |
 |---|---|---|
@@ -28,7 +28,7 @@
 | 亲验实际产物 | 完整功能核对实际结果；有界面、资源、导出包时查看对应实物和交付包 | 避免“写入成功/开发环境正常”被误当成交付完成 |
 | 短接力、按需记录 | 需要续接才保留当前状态和证据，详细过程另存；清理本轮临时产物 | 长任务可继续，短任务不增加无用文档回合 |
 
-扩展方法保留在[可选指引示例](prompts/engineering-guidance.md)和内置skill。经下述试跑后，`src/prompts.py:BUILTIN_SYSTEM_PROMPT`恢复为5fdffac的精简默认；用户仍可替换或关闭。使用示例可传`--system-prompt docs/prompts/engineering-guidance.md`。工具语法、执行顺序、编码和反馈契约由核心协议层负责。没有固定计划、测试数量或额外审查调用要求。
+扩展方法保留在[可选指引示例](../prompts/engineering-guidance.md)和内置skill。经下述试跑后，`src/prompts.py:BUILTIN_SYSTEM_PROMPT`恢复为5fdffac的精简默认；用户仍可替换或关闭。使用示例可传`--system-prompt docs/prompts/engineering-guidance.md`。工具语法、执行顺序、编码和反馈契约由核心协议层负责。没有固定计划、测试数量或额外审查调用要求。
 
 ## 明确的下一阶段空间
 
@@ -50,11 +50,11 @@
 
 ## 验证记录
 
-定向复现与独立实跑见[工程质量审查](reviews/engineering-quality-20261110.md)。完整节点检查记录于[运行日志](evidence/efficiency-20261110/engineering-quality-full.txt)。Windows子进程保留正常CRLF，编码检查按splitlines核对内容，不为检查改变输出语义。内置skill保留拉尔夫循环入口，并采用按任务规模的工作方法。
+定向复现与独立实跑见[工程质量审查](../reviews/engineering-quality-20261110.md)。完整节点检查记录于[运行日志](../evidence/efficiency-20261110/engineering-quality-full.txt)。Windows子进程保留正常CRLF，编码检查按splitlines核对内容，不为检查改变输出语义。内置skill保留拉尔夫循环入口，并采用按任务规模的工作方法。
 
 ### 首轮真实试跑：未通过完整交付
 
-297fbcf使用Go DS Flash enabled/high，原三题各一次，无输出/请求/时长上限，自动压缩关闭。原始机器判定两题8/8、一题7/8；独立实物复核为0/3完整交付。20请求、258,157token全部保留于[首轮记录](evidence/efficiency-20261110/engineering-quality-trial.json)，不使用未完成样本的低值作为优化成果。
+297fbcf使用Go DS Flash enabled/high，原三题各一次，无输出/请求/时长上限，自动压缩关闭。原始机器判定两题8/8、一题7/8；独立实物复核为0/3完整交付。20请求、258,157token全部保留于[首轮记录](../evidence/efficiency-20261110/engineering-quality-trial.json)，不使用未完成样本的低值作为优化成果。
 
 | 任务 | 请求 | token | 实际缺口 |
 |---|---:|---:|---|
@@ -66,7 +66,7 @@
 
 ### 第二轮：生产判题3/3，完整交付1/3
 
-63ca6c5使用相同模型、强度、题目与无预算上限设置，三题在独立工作区并行。22请求、157,548token全部保留于[第二轮记录](evidence/efficiency-20261110/engineering-quality-r2.json)。两轮合计42请求、415,705token；失败及未完整收尾的样本均保留，未挑选低值。
+63ca6c5使用相同模型、强度、题目与无预算上限设置，三题在独立工作区并行。22请求、157,548token全部保留于[第二轮记录](../evidence/efficiency-20261110/engineering-quality-r2.json)。两轮合计42请求、415,705token；失败及未完整收尾的样本均保留，未挑选低值。
 
 | 任务 | 请求 | token | 最终实物与交付 |
 |---|---:|---:|---|
@@ -78,4 +78,4 @@ receipt第二轮复用了csv.writer并按客户累计，比首轮手写CSV更克
 
 决定：四处有确定复现与独立验证的harness修复保留；新增扩展指引没有证明稳定收益，不替换默认。默认恢复先前精简内容，扩展原则作为可选示例和按需skill保留。后续优先建设用户契约及执行证据的原文回取，再用长会话任务验证；不继续重复抽样追求好看的数字。
 
-两轮六份生产代码与检查源码另存[惰性源码证据](evidence/efficiency-20261110/engineering-quality-workspaces.json)，未修改任何模型原件。孤立closer修复后的37项runtime/Markdown/提示词定向检查通过，63ca6c5的push与PR两项CI通过；恢复默认仅恢复已存在的工程指引文本，核心修复保持。
+两轮六份生产代码与检查源码另存[惰性源码证据](../evidence/efficiency-20261110/engineering-quality-workspaces.json)，未修改任何模型原件。孤立closer修复后的37项runtime/Markdown/提示词定向检查通过，63ca6c5的push与PR两项CI通过；恢复默认仅恢复已存在的工程指引文本，核心修复保持。

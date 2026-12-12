@@ -3,9 +3,7 @@
   "version": "0.11.1",
   "description": "Xuxiang / ThinkFlow streaming execution agent harness.",
   "author": "沐雪清泽",
-  "contributors": [
-    "Dawn-horn"
-  ],
+  "contributors": ["Dawn-horn"],
   "license": "MIT",
   "bin": {
     "thinkflow": "bin/thinkflow.js",
@@ -21,6 +19,7 @@
     "requirements.txt",
     "README.md",
     "README.en.md",
+    "README-PORTABLE.md",
     "LICENSE",
     "CITATION.cff",
     "SECURITY.md",
@@ -29,6 +28,12 @@
     "DESIGN.md",
     "config.example.json",
     "docs/*.md",
+    "docs/user/*.md",
+    "docs/development/*.md",
+    "docs/architecture/*.md",
+    "docs/archive/*.md",
+    "docs/archive/releases/*.md",
+    "docs/archive/benchmarks/*.md",
     "docs/prompts/"
   ],
   "scripts": {
