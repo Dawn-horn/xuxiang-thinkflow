@@ -37,9 +37,9 @@ function acceptProjection(source, snapshot = false) {
 }
 const policyNames = { balanced: '平衡', 'read-only': '只读', open: '开放' };
 const policies = {
-  balanced: '文件工具限制在工作区内，并拦截常见敏感文件；命令等高风险操作需要逐次授权。',
-  'read-only': '可以读取和检索工作区，阻止文件写入与命令执行。联网与其他工具仍遵循各自规则。',
-  open: '放宽命令及敏感读取限制，可读取工作区之外的路径；带变更记录的文件写入仍限当前工作区。'
+  balanced: '文件工具仅在项目内读写，常见敏感文件受保护。执行命令等高风险操作前会先询问。',
+  'read-only': '可以查看和搜索项目文件，不能写文件或运行命令。联网与其他工具单独设置。',
+  open: '默认允许直接执行命令、读取项目外的文件及敏感配置。可在「执行边界」收紧限制。'
 };
 const number = value => new Intl.NumberFormat('zh-CN').format(Number(value) || 0);
 const running = () => ['running', 'approval'].includes(state.status);
@@ -52,7 +52,15 @@ function element(tag, className, text) {
   return node;
 }
 function showError(message) { $('error-text').textContent = message; $('error-banner').hidden = false; }
-function toast(message) { $('toast').textContent = message; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3500); }
+function toast(message) {
+  const notice = $('toast');
+  const host = $('settings-dialog').open ? $('settings-dialog') : document.body;
+  if (notice.parentNode !== host) host.append(notice);
+  notice.textContent = message;
+  notice.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { notice.hidden = true; }, 3500);
+}
 async function perform(action, { notify, settings = false, navigation = false } = {}) {
   if (busy) return null;
   const generation = navigation ? ++navigationGeneration : navigationGeneration;
@@ -327,18 +335,27 @@ function openSettings(page = 'connection') {
   form.elements.namedItem('system_prompt').value = state.config.system_prompt ?? '';
   $('engineering-guidance').value = state.config.system_prompt?.trim() ? 'custom' : state.config.use_builtin_system_prompt !== false ? 'recommended' : 'off';
   updateEngineeringGuidance();
-  form.elements.namedItem('api_key').value = '';
-  form.elements.namedItem('api_key').disabled = false;
-  form.elements.namedItem('clear_api_key').checked = false;
+  resetKeyField();
   const editor = $('runtime-config');
   editor.defaultValue = JSON.stringify(state.runtime_config ?? {}, null, 2);
   editor.value = editor.defaultValue;
   $('runtime-config-fields').textContent = `可用字段：${(state.runtime_config_fields ?? []).join('、')}`;
-  $('key-state').textContent = state.settings_warning ? '未解锁 · 请替换或清除密钥' : state.config.has_api_key ? '已加密保存 · 留空保留' : '尚未保存';
   $('settings-error').hidden = true;
   $('settings-search').value = ''; $('settings-search-results').hidden = true;
-  syncRuntimeFields(); selectSettingsPage(typeof page === 'string' ? page : 'connection');
-  updatePolicy(); updateThinkingSettings(); $('settings-dialog').showModal();
+  settingsFields.reset(); selectSettingsPage(typeof page === 'string' ? page : 'connection');
+  updatePolicy(); updateThinkingSettings();
+  if (typeof renderPresetManager === 'function') renderPresetManager();
+  $('settings-dialog').showModal();
+  $('settings-nav-' + (typeof page === 'string' ? page : 'connection')).scrollIntoView({block:'nearest'});
+}
+function clearSettingsCredentials() {
+  for (const field of $('settings-form').querySelectorAll('input[type=password]')) field.value = '';
+}
+function closeSettings() {
+  if (busy) return;
+  clearSettingsCredentials();
+  setPresetEditor(null);
+  $('settings-dialog').close();
 }
 function askDiscard(description, discard) {
   const dialog = $('discard-dialog');
@@ -349,38 +366,53 @@ function askDiscard(description, discard) {
   }, { once: true });
   dialog.showModal();
 }
-function closeSettings() { if (!busy) { $('settings-dialog').close(); $('settings-form').elements.namedItem('api_key').value = ''; } }
+function leaveSettings() {
+  if (busy) return;
+  if (!$('settings-changes').hidden || hasPresetChanges() || $('settings-form').querySelector(':invalid')) {
+    askDiscard('离开会放弃尚未保存的修改。已单独保存的预设、外观和会话权限不受影响。', closeSettings);
+  } else closeSettings();
+}
 function updatePolicy() { $('policy-description').textContent = policies[$('settings-form').elements.namedItem('security_profile').value]; }
 function updateEngineeringGuidance() { $('custom-engineering-guidance').hidden = $('engineering-guidance').value !== 'custom'; }
 async function chooseWorkspace() { await perform(() => api.chooseWorkspace(), { navigation: true }); }
 for (const id of ['workspace', 'setup-workspace']) $(id).addEventListener('click', chooseWorkspace);
 for (const id of ['settings-side', 'setup-model']) $(id).addEventListener('click', () => openSettings());
-for (const id of ['close-settings', 'cancel-settings']) $(id).addEventListener('click', closeSettings);
-$('settings-dialog').addEventListener('cancel', event => { if (busy) event.preventDefault(); else $('settings-form').elements.namedItem('api_key').value = ''; });
+$('close-settings').addEventListener('click', leaveSettings);
+$('cancel-settings').addEventListener('click', closeSettings);
+$('settings-dialog').addEventListener('cancel', event => {
+  event.preventDefault();
+  leaveSettings();
+});
 $('settings-form').elements.namedItem('security_profile').addEventListener('change', updatePolicy);
 $('engineering-guidance').addEventListener('change', updateEngineeringGuidance);
 $('settings-form').elements.namedItem('clear_api_key').addEventListener('change', event => { $('settings-form').elements.namedItem('api_key').disabled = event.target.checked; });
 $('settings-form').addEventListener('submit', async event => {
   event.preventDefault(); $('settings-error').hidden = true;
+  if (editingPreset !== null) { await saveCurrentAsPreset(); return; }
   const values = Object.fromEntries(new FormData(event.currentTarget));
   for (const field of ['max_run_turns', 'max_run_seconds']) values[field] = values[field] === '' ? null : Number(values[field]);
   values.thinking_budget = Number(values.thinking_budget);
   values.max_tokens = values.max_tokens.trim() === '' ? null : Number(values.max_tokens);
   values.clear_api_key = event.currentTarget.elements.namedItem('clear_api_key').checked;
+  values.stream_options_include_usage = event.currentTarget.elements.stream_options_include_usage.checked;
+  values.clear_deepseek_api_key = event.currentTarget.elements.clear_deepseek_api_key.checked;
   values.enable_native_tools = event.currentTarget.elements.namedItem('enable_native_tools').checked;
   values.use_builtin_system_prompt = $('engineering-guidance').value === 'recommended';
   values.system_prompt = $('engineering-guidance').value === 'custom' ? event.currentTarget.elements.namedItem('system_prompt').value : '';
   values.thinking_mode = event.currentTarget.elements.namedItem('thinking_mode').value;
   values.reasoning_effort = event.currentTarget.elements.namedItem('reasoning_effort').value;
+  const connection = readConnectionForm();
+  Object.assign(values, connection);
+  if (Object.keys(connection).some(key => connection[key] !== state.config[key])) values.active_provider = '';
   const result = await perform(() => {
     const editor = $('runtime-config');
     if (editor.value !== editor.defaultValue) {
       try { values.runtime_config = JSON.parse(editor.value); }
-      catch { throw new Error('更多运行配置不是有效的 JSON。请检查引号、逗号和括号。'); }
+      catch { selectSettingsPage('advanced'); editor.focus(); throw new Error('运行配置不是有效的 JSON，请检查引号、逗号和括号。'); }
     }
     return api.request('configure', values);
   }, { settings: true });
-  if (result) { closeSettings(); $('error-banner').hidden = true; toast('设置已保存'); }
+  if (result) { closeSettings(); $('error-banner').hidden = true; toast('设置已保存 · 后续请求生效'); }
 });
 $('new-session').addEventListener('click', () => perform(() => api.request('new_session'), { navigation: true }));
 $('fork').addEventListener('click', () => perform(() => api.request('fork_session'), { notify: '已从当前会话创建分支', navigation: true }));

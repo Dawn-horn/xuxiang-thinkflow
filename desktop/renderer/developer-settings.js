@@ -26,57 +26,29 @@ function initializeDeveloperSettings() {
     page.setAttribute('aria-labelledby', button.id);
     const heading = element('div', 'settings-page-heading');
     heading.append(element('h2', '', title));
-    const label = element('label', '', searchLabel);
+    const label = element('label', 'catalog-search');
+    label.append(element('span', 'visually-hidden', searchLabel));
     const search = element('input');
     search.type = 'search';
+    search.placeholder = searchLabel;
     search.addEventListener('keydown', event => { if (event.key === 'Enter') event.preventDefault(); });
     label.append(search);
     const message = element('p', 'field-hint');
     message.setAttribute('role', 'status');
     const list = element('div', 'developer-catalog-list');
-    page.append(heading, label, message, list);
+    const filters = element('div', 'catalog-filters');
+    filters.append(label);
+    page.append(heading, filters, message, list);
     content.append(page);
     search.addEventListener('input', render);
-    return { page, heading, search, message, list };
+    return { page, heading, filters, search, message, list };
   }
 
   const tools = makePage('extensions', '工具', '搜索工具');
-  const pluginSettings = element('details', 'skill-discovery-settings');
-  const pluginLabel = element('label', '', '插件目录');
-  const pluginPaths = element('textarea');
-  pluginPaths.rows = 3;
-  pluginPaths.dataset.runtimePath = 'interfaces.plugins';
-  pluginPaths.dataset.kind = 'lines';
-  pluginLabel.append(pluginPaths, element('span', 'field-hint', '每行一个包含 thinkflow-plugin.json 的目录。相对路径从当前工作区解析。'));
-  pluginSettings.append(element('summary', '', '配置本地插件'), pluginLabel);
-  tools.heading.after(pluginSettings);
   const skills = makePage('skills', '技能', '搜索技能');
-  skills.heading.append(element('p', '', '浏览当前工作区可用的本地技能。'));
-  const skillConfig = element('div', 'form-grid');
-  const enabledLabel = element('label', '', '技能发现');
-  const enabled = element('select');
-  enabled.dataset.runtimePath = 'interfaces.skills.enabled';
-  enabled.dataset.kind = 'boolean';
-  for (const [value, label] of [['', '默认'], ['true', '启用'], ['false', '关闭']]) {
-    const option = element('option', '', label);
-    option.value = value;
-    enabled.append(option);
-  }
-  enabledLabel.append(enabled);
-  const rootsLabel = element('label', '', '额外目录');
-  const roots = element('textarea');
-  roots.rows = 3;
-  roots.dataset.runtimePath = 'interfaces.skills.roots';
-  roots.dataset.kind = 'lines';
-  rootsLabel.append(roots, element('span', 'field-hint', '每行一个目录。留空恢复默认。'));
-  skillConfig.append(enabledLabel, rootsLabel);
-  const discovery = element('details','skill-discovery-settings');
-  discovery.append(element('summary','','查找目录与发现设置'),skillConfig);
-  skills.page.insertBefore(discovery, skills.search.parentElement);
   const sourceFilter = element('select'); sourceFilter.setAttribute('aria-label','技能来源');
   const sourceCount = element('span','field-hint');
-  const scopeRow = element('div','skill-scope-row'); scopeRow.append(sourceFilter,sourceCount);
-  skills.page.insertBefore(scopeRow, skills.search.parentElement);
+  skills.filters.append(sourceFilter, sourceCount);
   sourceFilter.addEventListener('change',renderSkills);
   const sourceNames = {'codex-repo':'项目 · Codex','claude-repo':'项目 · Claude','codex-user':'用户 · Codex','claude-user':'用户 · Claude','thinkflow-user':'用户 · ThinkFlow','claude-command':'Claude 命令','config':'额外目录','builtin':'内置'};
 

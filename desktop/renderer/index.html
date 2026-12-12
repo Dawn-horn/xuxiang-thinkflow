@@ -11,13 +11,17 @@
     />
     <title>续想 ThinkFlow</title>
     <link href="styles.css" rel="stylesheet" />
+    <link href="memory-parity.css" rel="stylesheet" />
     <link href="memory-panel.css" rel="stylesheet" />
+    <link href="settings.css" rel="stylesheet" />
     <script defer="" src="input-controller.js"></script>
     <script defer="" src="workspace-panel.js"></script>
     <script defer="" src="model-tools.js"></script>
     <script defer="" src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
     <script defer="" src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
     <script defer="" src="workbench-layout.js"></script>
+    <script defer="" src="settings-catalog.js"></script>
+    <script defer="" src="settings-fields.js"></script>
     <script defer="" src="settings-panel.js"></script>
     <script defer="" src="terminal-panel.js"></script>
     <script defer="" src="git-panel.js"></script>
@@ -684,23 +688,20 @@
     </dialog>
     <dialog aria-labelledby="settings-title" id="settings-dialog">
       <form id="settings-form">
-        <div class="dialog-header">
+        <aside class="settings-sidebar">
           <button aria-label="关闭设置" class="settings-back" id="close-settings" type="button">
-            ← 返回工作区
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7" /></svg>
+            返回工作区
           </button>
-          <div><h2 id="settings-title">设置</h2></div>
+          <h2 id="settings-title">设置</h2>
           <div class="settings-search-wrap">
-            <input
-              aria-label="搜索设置"
-              autocomplete="off"
-              id="settings-search"
-              placeholder="搜索设置"
-              type="search"
-            />
+            <svg aria-hidden="true" viewBox="0 0 24 24">
+              <circle cx="10.5" cy="10.5" r="7" /><path d="m16 16 5 5" />
+            </svg>
+            <input aria-label="搜索设置" autocomplete="off" id="settings-search"
+              placeholder="搜索用途、名称或参数" type="search" />
             <div class="settings-search-results" hidden="" id="settings-search-results"></div>
           </div>
-        </div>
-        <div class="settings-layout">
           <nav
             aria-label="设置分类"
             aria-orientation="vertical"
@@ -754,6 +755,8 @@
               高级配置
             </button>
           </nav>
+        </aside>
+        <div class="settings-layout">
           <div class="settings-content">
             <section
               aria-labelledby="settings-nav-connection"
@@ -761,99 +764,103 @@
               id="settings-connection"
               role="tabpanel"
             >
-              <div class="settings-page-heading">
-                <h2>模型连接</h2>
-                <p>连接自己的模型</p>
+              <div class="connection-editor">
+                <div class="settings-page-heading">
+                  <h2>模型连接</h2>
+                  <button class="quiet-button" id="deepseek-preset" type="button">填入 DeepSeek 配置</button>
+                </div>
+                <div class="settings-group">
+                  <div class="form-grid connection-fields">
+                    <label>接口类型
+                      <select name="provider">
+                        <option value="openai">OpenAI 兼容</option>
+                        <option value="anthropic">Anthropic 兼容</option>
+                      </select>
+                    </label>
+                    <label>模型名称
+                      <input maxlength="512" name="model" placeholder="例如 deepseek-flash" />
+                    </label>
+                    <label>端点地址
+                      <input maxlength="4096" name="base_url" placeholder="https://api.example.com" type="url" />
+                    </label>
+                    <label>接口路径 <span class="optional">可选</span>
+                      <input maxlength="1024" name="api_path" placeholder="通常留空" />
+                    </label>
+                    <div class="wide">
+                      <div class="key-heading">
+                        <label for="connection-api-key">API 密钥 <span class="optional" id="key-state">尚未保存</span></label>
+                        <label class="checkbox-label"><input name="clear_api_key" type="checkbox" />清除已保存的密钥</label>
+                      </div>
+                      <input autocomplete="off" id="connection-api-key" maxlength="16384" name="api_key"
+                        placeholder="填写密钥，留空保留已保存的密钥" type="password" />
+                      <p class="field-hint">本机用 Windows 加密保存。服务无需密钥时可留空。</p>
+                    </div>
+                  </div>
+                  <div class="connection-reasoning">
+                    <div class="form-grid model-thinking" id="thinking-settings-fields">
+                      <label
+                        ><span id="thinking-mode-label">思考模式</span
+                        ><select name="thinking_mode">
+                          <option value="disabled">关闭（默认）</option>
+                          <option value="enabled">启用</option>
+                        </select></label
+                      ><label
+                        ><span id="thinking-effort-label">思考强度</span
+                        ><select name="reasoning_effort">
+                          <option value="none">不推理</option>
+                          <option value="minimal">极低</option>
+                          <option value="low">低</option>
+                          <option value="medium">中</option>
+                          <option value="high">高</option>
+                          <option value="xhigh">极高</option>
+                          <option value="max">最高</option>
+                        </select></label
+                      >
+                    </div>
+                    <label hidden="" id="thinking-budget-field"
+                      >思考预算（token）<input
+                        min="0"
+                        name="thinking_budget"
+                        placeholder="0 关闭思考"
+                        type="number"
+                        value="0"
+                    /></label>
+                    <p class="field-hint" id="thinking-settings-hint">
+                      跟随模型默认，或明确指定请求的思考强度。
+                    </p>
+                  </div>
+                </div>
+                <div class="model-probe-tools">
+                  <button class="quiet-button" id="model-probe" type="button">测试连接</button>
+                  <button class="quiet-button" id="model-catalog" type="button">获取模型列表</button>
+                  <p class="field-hint" id="model-probe-result" role="status">仅使用已保存的连接。测试会发送一次请求，最多输出 64 个 token。</p>
+                  <div id="model-catalog-list"></div>
+                </div>
               </div>
-              <div class="model-tools">
-                <button class="quiet-button" id="deepseek-preset" type="button">
-                  填写 DeepSeek 配置
-                </button>
-                <p>填入常用配置后，请保存设置，再测试连接。</p>
-              </div>
-              <div class="form-grid">
-                <label
-                  >接口类型<select name="provider">
-                    <option value="openai">OpenAI 兼容</option>
-                    <option value="anthropic">Anthropic 兼容</option>
-                  </select></label
-                ><label
-                  >模型名称<input
-                    maxlength="512"
-                    name="model"
-                    placeholder="填写端点支持的模型名"
-                    required="" /></label
-                ><label class="wide"
-                  >端点地址<input
-                    maxlength="4096"
-                    name="base_url"
-                    placeholder="https://api.example.com"
-                    required=""
-                    type="url"
-                  /><span class="field-hint">填写基础地址，具体接口路径可在下方覆盖。</span></label
-                ><label class="wide"
-                  >接口路径 <span class="optional">可选</span
-                  ><input
-                    maxlength="1024"
-                    name="api_path"
-                    placeholder="留空使用该接口类型的默认路径" /></label
-                ><label class="wide"
-                  >API 密钥 <span class="optional" id="key-state">尚未保存</span
-                  ><input
-                    autocomplete="off"
-                    maxlength="16384"
-                    name="api_key"
-                    placeholder="填写密钥；留空保留已保存的密钥"
-                    type="password"
-                  /><span class="field-hint"
-                    >仅保存在本机，使用 Windows 系统加密；界面不会回读密钥。</span
-                  ></label
-                >
-              </div>
-              <label class="checkbox-label"
-                ><input name="clear_api_key" type="checkbox" /> 清除已保存的密钥</label
-              >
-              <div class="form-grid model-thinking" id="thinking-settings-fields">
-                <label
-                  ><span id="thinking-mode-label">思考模式</span
-                  ><select name="thinking_mode">
-                    <option value="disabled">关闭（默认）</option>
-                    <option value="enabled">启用</option>
-                  </select></label
-                ><label
-                  ><span id="thinking-effort-label">思考强度</span
-                  ><select name="reasoning_effort">
-                    <option value="none">不推理</option>
-                    <option value="minimal">极低</option>
-                    <option value="low">低</option>
-                    <option value="medium">中</option>
-                    <option value="high">高</option>
-                    <option value="xhigh">极高</option>
-                    <option value="max">最高</option>
-                  </select></label
-                >
-              </div>
-              <label hidden="" id="thinking-budget-field"
-                >思考预算（token）<input
-                  min="0"
-                  name="thinking_budget"
-                  placeholder="0 关闭思考"
-                  type="number"
-                  value="0"
-              /></label>
-              <p class="field-hint" id="thinking-settings-hint">
-                跟随模型默认，或明确指定请求的思考强度。
-              </p>
-              <div class="model-probe-tools">
-                <button class="quiet-button" id="model-probe" type="button">测试已保存连接</button
-                ><button class="quiet-button" id="model-catalog" type="button">
-                  获取已保存端点的模型列表
-                </button>
-                <p id="model-probe-result" role="status">
-                  测试仅使用已保存设置，会发送一次小请求（最多64输出token）；获取列表也只使用已保存端点。修改后请先保存。
-                </p>
-                <div id="model-catalog-list"></div>
-              </div>
+              <section class="preset-manager" aria-labelledby="preset-heading">
+                <div class="settings-page-heading">
+                  <h3 id="preset-heading">模型预设</h3>
+                  <button class="quiet-button" id="preset-add" type="button">＋ 添加预设</button>
+                </div>
+                <div class="settings-group">
+                  <div class="preset-efforts" id="preset-efforts" hidden>
+                    <label>预设名称<input id="preset-label" maxlength="100" placeholder="留空使用模型名称" /></label><small class="field-hint">只用于识别和切换，不会随请求发送。</small>
+                    <span class="preset-efforts-title">支持的思考强度</span><p class="field-hint">勾选模型支持的档位，留空不限制。启用后会调整不支持的档位。</p>
+                    <div class="preset-efforts-grid">
+                      <label><input type="checkbox" value="off" />关闭</label>
+                      <label><input type="checkbox" value="none" />不推理</label>
+                      <label><input type="checkbox" value="minimal" />极低</label>
+                      <label><input type="checkbox" value="low" />低</label>
+                      <label><input type="checkbox" value="medium" />中</label>
+                      <label><input type="checkbox" value="high" />高</label>
+                      <label><input type="checkbox" value="xhigh" />超高</label>
+                      <label><input type="checkbox" value="max" />极致</label>
+                    </div>
+                  </div>
+                  <div class="preset-cards" id="preset-cards"></div>
+                  <button class="quiet-button" id="preset-save-current" type="button">将当前连接存为预设</button>
+                </div>
+              </section>
             </section>
             <section
               aria-labelledby="settings-nav-context"
@@ -862,86 +869,7 @@
               id="settings-context"
               role="tabpanel"
             >
-              <div class="settings-page-heading">
-                <h2>上下文与运行</h2>
-                <p>按任务调整运行方式</p>
-              </div>
-              <div class="form-section">
-                <h3>运行限制</h3>
-                <div class="form-grid three">
-                  <label
-                    >输出 token 上限（可选）<input
-                      max="1000000"
-                      min="1"
-                      name="max_tokens"
-                      placeholder="留空跟随服务商，不额外限额"
-                      type="number" /></label
-                  ><label
-                    >最多模型回合<input
-                      max="1000"
-                      min="1"
-                      name="max_run_turns"
-                      placeholder="留空不限回合"
-                      type="number" /></label
-                  ><label
-                    >最长运行时间（秒）<input
-                      max="86400"
-                      min="0"
-                      name="max_run_seconds"
-                      step="any"
-                      placeholder="留空不限时长"
-                      type="number"
-                  /></label>
-                </div>
-              </div>
-              <div class="form-section">
-                <h3>上下文整理</h3>
-                <p class="field-hint">整理在本地完成。留空沿用默认值，修改会同步到高级配置。</p>
-                <div class="form-grid">
-                  <label
-                    >自动整理<select data-kind="boolean" data-runtime-path="compaction.enabled">
-                      <option value="">默认 · 启用</option>
-                      <option value="true">启用</option>
-                      <option value="false">关闭</option>
-                    </select></label
-                  >
-                  <label
-                    >输入 token 触发预算<input
-                      data-runtime-path="compaction.max_input_tokens"
-                      min="0"
-                      placeholder="默认 0 · 不启用 token 阈值"
-                      type="number"
-                  /></label>
-                  <label
-                    >近期保留 token<input
-                      data-runtime-path="compaction.keep_recent_tokens"
-                      min="0"
-                      placeholder="默认 0 · 按消息数保留"
-                      type="number"
-                  /></label>
-                  <label
-                    >消息数触发阈值<input
-                      data-runtime-path="compaction.max_messages"
-                      min="0"
-                      placeholder="默认 80"
-                      type="number"
-                  /></label>
-                  <label
-                    >近期保留消息数<input
-                      data-runtime-path="compaction.keep_recent_messages"
-                      min="0"
-                      placeholder="默认 30"
-                      type="number"
-                  /></label>
-                  <label
-                    >单次读取字符数<input
-                      data-runtime-path="max_read_chars"
-                      min="1"
-                      placeholder="沿用默认值"
-                      type="number"
-                  /></label>
-                </div>
-              </div>
+              <div class="settings-page-heading"><h2>上下文与运行</h2></div>
             </section>
             <section
               aria-labelledby="settings-nav-tools"
@@ -950,87 +878,67 @@
               id="settings-tools"
               role="tabpanel"
             >
-              <div class="settings-page-heading">
-                <h2>工程与权限</h2>
-                <p>工具、权限与工程指引</p>
-              </div>
-              <div class="form-section">
-                <h3>工程指引</h3>
-                <label for="engineering-guidance">指引方式</label
-                ><select id="engineering-guidance">
-                  <option value="recommended">推荐 · 内置工程指引</option>
-                  <option value="custom">自定义</option>
-                  <option value="off">关闭</option></select
-                ><label hidden="" id="custom-engineering-guidance"
-                  >自定义工程指引<textarea name="system_prompt" rows="8"></textarea>
-                </label>
-                <p class="field-hint">
-                  推荐保留内置工程指引；自定义只替换工程指引，工具协议由框架自动注入。
-                </p>
-              </div>
-              <div class="form-section">
-                <h3>工具调用</h3>
-                <label class="checkbox-label"
-                  ><input name="enable_native_tools" type="checkbox" /> 启用原生工具调用</label
-                >
-                <p class="field-hint">默认使用流式工具；需要扩展工具或兼容原生工具调用时开启。</p>
-              </div>
-              <div class="form-section">
-                <h3>执行权限</h3>
-                <label
-                  >权限策略<select name="security_profile">
-                    <option value="balanced">平衡 · 工作区内读写，高风险需授权</option>
-                    <option value="read-only">只读 · 阻止文件写入和命令执行</option>
-                    <option value="open">开放 · 放宽命令与敏感读取</option>
-                  </select></label
-                >
-                <p class="policy-description" id="policy-description"></p>
-              </div>
-            </section>
-            <section
-              aria-labelledby="settings-nav-appearance"
-              class="settings-page"
-              hidden=""
-              id="settings-appearance"
-              role="tabpanel"
-            >
-              <div class="settings-page-heading">
-                <h2>外观</h2>
-                <p>适合您的工作方式</p>
-              </div>
-              <div class="form-section">
-                <h3>主题</h3>
-                <div aria-label="界面主题" class="theme-options" role="group">
-                  <button data-theme-choice="system" type="button">跟随系统</button
-                  ><button data-theme-choice="light" type="button">浅色</button
-                  ><button data-theme-choice="dark" type="button">深色</button>
+              <div class="settings-page-heading"><h2>工程与权限</h2></div>
+              <div class="settings-group">
+                <div class="setting-row">
+                  <div>
+                    <label for="engineering-guidance">工程指引</label>
+                    <p class="field-hint">告诉模型怎样开展工作。可写入团队习惯，例如“先运行测试，再总结改动”。工具说明会自动提供。</p>
+                  </div>
+                  <select id="engineering-guidance">
+                    <option value="recommended">推荐 · 内置工程指引</option>
+                    <option value="custom">自定义</option>
+                    <option value="off">关闭</option>
+                  </select>
+                  <label hidden id="custom-engineering-guidance">
+                    自定义工程指引<textarea name="system_prompt" rows="7"></textarea>
+                  </label>
                 </div>
-                <p class="field-hint">外观即时生效，仅保存在当前设备。</p>
-              </div>
-              <div class="form-section">
-                <h3>交互动效</h3>
-                <label class="checkbox-label"
-                  ><input id="reduce-motion" type="checkbox" /> 减少动画</label
-                >
-                <p class="field-hint">
-                  面板拖拽始终跟随指针。系统开启减少动态效果时，也会自动关闭过渡。
-                </p>
+                <div class="setting-row">
+                  <div>
+                    <label for="native-tool-switch">启用原生工具调用</label>
+                    <p class="field-hint">平时保持关闭即可。要用插件或自定义工具时开启，模型服务需支持工具调用。</p>
+                  </div>
+                  <input class="setting-switch" id="native-tool-switch" name="enable_native_tools" type="checkbox" />
+                </div>
+                <div class="setting-row">
+                  <div>
+                    <label for="permission-policy">执行权限</label>
+                    <p class="field-hint" id="policy-description"></p>
+                  </div>
+                  <select id="permission-policy" name="security_profile" aria-describedby="policy-description">
+                    <option value="balanced">平衡（默认）</option>
+                    <option value="read-only">只读</option>
+                    <option value="open">开放</option>
+                  </select>
+                </div>
               </div>
             </section>
-            <section
-              aria-labelledby="settings-nav-advanced"
-              class="settings-page"
-              hidden=""
-              id="settings-advanced"
-              role="tabpanel"
-            >
-              <div class="settings-page-heading">
-                <h2>高级配置</h2>
-                <p>直接编辑运行配置</p>
+            <section aria-labelledby="settings-nav-appearance" class="settings-page" hidden
+              id="settings-appearance" role="tabpanel">
+              <div class="settings-page-heading"><h2>外观</h2></div>
+              <div class="settings-group">
+                <h3>界面主题</h3>
+                <p class="field-hint">外观即时生效，仅保存在当前设备。</p>
+                <div aria-label="界面主题" class="theme-options" role="group">
+                  <button data-theme-choice="system" type="button">跟随系统</button>
+                  <button data-theme-choice="light" type="button">浅色</button>
+                  <button data-theme-choice="dark" type="button">深色</button>
+                </div>
+                <div class="setting-row">
+                  <div>
+                    <label for="reduce-motion">减少动画</label>
+                    <p class="field-hint">系统开启减少动态效果时，也会自动关闭过渡。面板拖动始终跟随指针。</p>
+                  </div>
+                  <input class="setting-switch" id="reduce-motion" type="checkbox" />
+                </div>
               </div>
-              <div class="form-section runtime-config" id="runtime-config-section">
-                <h3>更多运行配置</h3>
-                <label class="visually-hidden" for="runtime-config">运行配置 JSON 对象</label>
+            </section>
+            <section aria-labelledby="settings-nav-advanced" class="settings-page" hidden
+              id="settings-advanced" role="tabpanel">
+              <div class="settings-page-heading"><h2>高级配置</h2></div>
+              <div class="runtime-config" id="runtime-config-section">
+                <label for="runtime-config">运行配置 JSON</label>
                 <p class="field-hint" id="runtime-config-hint">
                   只填写需要覆盖的字段。删除字段恢复默认，填写 {} 恢复全部默认。
                 </p>
@@ -1046,11 +954,11 @@
             </section>
           </div>
         </div>
-        <p class="form-error" hidden="" id="settings-error" role="alert"></p>
+        <p class="form-error" hidden id="settings-error" role="alert"></p>
         <div class="dialog-footer">
-          <span>连接与运行配置保存在本机</span
-          ><button class="quiet-button" id="cancel-settings" type="button">取消修改</button
-          ><button class="primary-button" id="save-settings" type="submit">保存设置</button>
+          <div class="save-summary"><span id="settings-save-hint">连接与运行配置保存在本机</span><button type="button" id="settings-changes" hidden></button></div>
+          <button class="quiet-button" id="cancel-settings" type="button">取消修改</button>
+          <button class="primary-button" id="save-settings" type="submit">保存设置</button>
         </div>
       </form>
     </dialog>

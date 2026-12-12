@@ -1,0 +1,64 @@
+/* 记忆对齐分支：预设模型、思考滑块、上下文浮层补充样式 */
+
+/* 模型预设与连接表单并排，长列表单独滚动。 */
+.preset-manager .settings-group { padding: 0; }
+.preset-cards {
+  max-height: max(240px, 100vh - 246px);
+  overflow: auto;
+  border-radius: inherit;
+}
+.preset-empty {
+  color: var(--muted);
+  padding: 18px 16px 6px;
+  line-height: 1.7;
+}
+.preset-card { padding: 12px 16px; }
+.preset-card + .preset-card { border-top: 1px solid var(--line); }
+.preset-card-head, .preset-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.preset-card-name {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+.preset-card-name, .preset-card-url, .preset-card-model, .preset-card-tags {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.preset-card-badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 2px 8px;
+  border-radius: 999px;
+  color: var(--green);
+  background: var(--green-bg);
+}
+.preset-card-url, .preset-card-model, .preset-card-tags {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.preset-card-actions { margin: 6px -6px -4px; gap: 2px; }
+.preset-btn { font-size: 12px; padding: 4px 7px; border-radius: 6px; }
+.preset-btn.danger { margin-left: auto; color: var(--muted); }
+.preset-btn.danger:hover:not(:disabled) { color: var(--danger); background: var(--danger-bg); }
+#preset-save-current { width: calc(100% - 28px); margin: 10px 14px 14px; }
+.preset-efforts {
+  border-bottom: 1px solid var(--line);
+  padding: 14px;
+}
+.preset-efforts-title { font-size: 13px; font-weight: 600; }
+.preset-efforts-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px 4px;
+  margin-top: 10px;
+}
+.preset-efforts-grid label { display: flex; align-items: center; gap: 4px; font-size: 12px; }
+.preset-manager:has(.preset-efforts:not([hidden])) .preset-cards {
+  max-height: max(140px, 100vh - 308px);
+}

@@ -1,0 +1,326 @@
+/* The settings workspace uses the same theme tokens as the editor. */
+#settings-form {
+  --settings-width: 1060px;
+  --settings-pad: clamp(26px, 4.3vw, 72px);
+  --settings-gap: 20px;
+  --settings-inset: clamp(18px, 2vw, 28px);
+  --cfg-accent: #21664f;
+  --cfg-tint: #e2f1e9;
+  --cfg-muted: #535f58;
+  --cfg-edge: #dfe4e1;
+  --cfg-page: #f8faf9;
+  --cfg-rail: #f0f4f2;
+  --cfg-input: #fbfcfb;
+  --cfg-shadow: 0 2px 4px #193e2e04, 0 6px 20px #193e2e03;
+  grid-template-columns: clamp(206px, 17.7vw, 260px) minmax(0, 1fr);
+  background: var(--cfg-page);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+:root[data-theme="dark"] #settings-form {
+  --cfg-accent: #92d6b6;
+  --cfg-tint: #214336;
+  --cfg-muted: #bbc8c2;
+  --cfg-edge: #3c4541;
+  --cfg-page: #181d1b;
+  --cfg-rail: #1e2522;
+  --cfg-input: #222825;
+  --composer-bg: #242b28;
+  --cfg-shadow: 0 4px 18px #0001;
+}
+#settings-form [hidden] {display:none !important}
+#settings-form :is(h2,h3,label,button) {letter-spacing:0}
+#settings-form .settings-sidebar {
+  background:var(--cfg-rail);
+  padding:22px 15px 16px;
+  min-height:0;
+  gap:14px;
+  border-color:var(--cfg-edge);
+}
+#settings-form .settings-back {
+  padding:0 8px; min-height:26px; color:var(--cfg-muted);
+}
+#settings-form .settings-back:hover { background:none; color:var(--cfg-accent) }
+#settings-title { padding:0 10px; font-size:22px; font-weight:650; }
+#settings-form #settings-search {
+  height:36px; border-radius:9px; border:1px solid var(--cfg-edge);
+  background:var(--composer-bg); font-size:13px;
+}
+#settings-form .settings-search-wrap > svg {top:11px}
+#settings-form .settings-nav {
+  flex:1 1 0; min-height:0; gap:3px; margin:0 -6px; padding:0 6px 12px;
+  scrollbar-width:thin; scrollbar-color:transparent transparent;
+}
+#settings-form .settings-nav:hover {scrollbar-color:var(--cfg-edge) transparent}
+.settings-nav-group {
+  display:block; font-size:11px; font-weight:600; padding:16px 12px 5px; color:var(--cfg-muted);
+}
+.settings-nav-group:first-child {padding-top:4px}
+#settings-form .settings-nav button {
+  color:var(--ink); padding:9px 12px; gap:11px; min-height:37px;
+  border-radius:9px; font-size:14px; white-space:nowrap;
+}
+#settings-form .settings-nav button svg {color:var(--cfg-muted); width:17px;height:17px}
+#settings-form .settings-nav button[aria-selected=true] {
+  background:var(--cfg-tint); color:var(--cfg-accent); font-weight:600;
+}
+#settings-form .settings-nav button[aria-selected=true] svg {color:currentColor;stroke-width:1.95}
+.cfg-dirty::after {content:"";background:var(--cfg-accent);border-radius:50%;width:6px;height:6px;margin-left:auto}
+#settings-form .settings-search-results {width:min(340px, 80vw);top:42px;background:var(--composer-bg);border-color:var(--cfg-edge)}
+#settings-form .settings-search-result {font-size:13px;align-items:center}
+#settings-form :is(.settings-page,.settings-layout,.settings-content,.cfg-control,.cfg-copy,.cfg-input,.cfg-subhead,.connection-editor,.preset-manager) {min-width:0}
+#settings-form .settings-content {padding:clamp(26px, 5.2vh, 54px) var(--settings-pad) 30px;scroll-padding-block:24px}
+#settings-form .settings-page {max-width:var(--settings-width);padding:0; width:100%}
+#settings-form .settings-page > .settings-page-heading {
+  margin-bottom:26px;gap:18px;min-width:0;align-items:center;display:flex;
+}
+.cfg-intro {flex:1;min-width:220px}
+#settings-form .cfg-intro h2 {font-size:25px;line-height:1.3;font-weight:650}
+.cfg-intro p {font-size:13px; color:var(--cfg-muted); margin-top:7px; line-height:1.6}
+.cfg-timing, .connection-state {
+  display:inline-flex; align-items:center; gap:7px; color:var(--cfg-muted); font-size:12px;
+}
+.cfg-timing::before, .connection-state::before {
+  content:"";width:7px;height:7px;border-radius:50%;background:currentColor;
+}
+.cfg-timing::before {background:var(--cfg-accent)}
+.connection-state {
+  padding:6px 12px; border:1px solid var(--cfg-edge); border-radius:22px;
+  background:var(--composer-bg);
+}
+.connection-state.saved {color:var(--cfg-accent)}
+#settings-form .settings-group, #settings-form .model-probe-tools,
+#settings-form .preset-manager, #settings-form .runtime-config {
+  background:var(--composer-bg);border:1px solid var(--cfg-edge);
+  box-shadow:var(--cfg-shadow);border-radius:15px;
+}
+#settings-form .settings-group {padding:var(--settings-inset)}
+#settings-form .settings-page h3 {font-size:16px; font-weight:630; line-height:1.45}
+#settings-form .field-hint, #settings-form .optional {
+  line-height:1.58;color:var(--cfg-muted);font-size:12px;font-weight:400;overflow-wrap:anywhere;
+}
+#settings-form .settings-page :is(input:not([type=checkbox]),select,textarea) {
+  border:1px solid var(--cfg-edge);border-radius:8px;
+  color:var(--ink); background-color:var(--cfg-input);
+  font-size:13px;font-weight:400;
+  transition:border-color 120ms,box-shadow 120ms;
+}
+#settings-form .settings-page :is(input:not([type=checkbox]),select) {height:38px}
+#settings-form .settings-page select {padding-inline:10px 22px; text-overflow:ellipsis; max-width:100%}
+#settings-form .settings-page textarea {resize:vertical;line-height:1.6;min-height:60px}
+#settings-form :is(input,textarea)::placeholder {color:color-mix(in srgb,var(--cfg-muted) 78%, transparent)}
+#settings-form :is(input,select,textarea):focus-visible {
+  outline:none; box-shadow:0 0 0 3px color-mix(in srgb, var(--cfg-accent) 14%, transparent); border-color:var(--cfg-accent);
+}
+#settings-form input[type=checkbox] {accent-color:var(--cfg-accent)}
+#settings-form button {transition:background-color 120ms,color 120ms,border-color 120ms}
+#settings-form button:focus-visible {outline-color:var(--cfg-accent)}
+#settings-form .quiet-button {padding:7px 12px;border-radius:8px;background:var(--composer-bg);border:1px solid var(--cfg-edge);font-weight:500}
+#settings-form .quiet-button:hover:not(:disabled) {background:var(--cfg-page);border-color:var(--cfg-accent);color:var(--cfg-accent)}
+#settings-form .settings-group > h3 {margin-bottom:4px}
+#settings-form .cfg-group {padding-block:20px 0}
+.cfg-row, .cfg-subhead {display:flex;align-items:center;justify-content:space-between;gap:20px}
+.cfg-row {min-height:80px;padding:16px 0}
+.cfg-row + .cfg-row {border-top:1px solid var(--line)}
+#settings-form .cfg-copy {flex:1;max-width:640px}
+#settings-form .cfg-title {font-weight:550;font-size:14px;display:inline;cursor:pointer}
+#settings-form .cfg-row .field-hint {margin-top:4px;font-size:13px;line-height:1.65}
+#settings-form h3.cfg-section-title {display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#settings-form details.cfg-group {padding-block:0}
+#settings-form summary.cfg-section-title {cursor:pointer;padding-block:17px;font-size:15px;font-weight:600}
+#settings-form details.cfg-group[open] summary {padding-bottom:0}
+.cfg-section-title::marker,.cfg-paths summary {color:var(--cfg-accent)}
+.cfg-paths summary {cursor:pointer;padding-top:12px}
+.cfg-scope {font-size:12px;font-weight:400;color:var(--cfg-muted);margin-left:auto}
+.cfg-summary {margin-left:auto;font-size:13px;font-weight:500;color:var(--cfg-accent);background:var(--cfg-tint);border-radius:6px;padding:4px 10px}
+.cfg-summary + .cfg-scope {margin-left:0}
+.cfg-summary.cfg-warning {background:var(--danger-bg);color:var(--danger)}
+.cfg-switch-state {font-size:12px;color:var(--cfg-muted);margin-right:8px;white-space:nowrap}
+.cfg-switch-state::before {content:"已关闭"}
+.cfg-switch-state:has(+ :checked)::before {content:"已开启";color:var(--cfg-accent)}
+.cfg-switch-state:has(+ :disabled)::before {content:"已停用";color:var(--cfg-muted)}
+#settings-form .cfg-group .cfg-row:focus-within .cfg-title {color:var(--cfg-accent)}
+#settings-form .cfg-group .cfg-row:focus-within .field-hint {color:var(--ink)}
+#discard-dialog {width:420px}
+#discard-dialog .dialog-body {line-height:1.75;font-size:14px}
+#discard-dialog .dialog-footer {justify-content:flex-end}
+#discard-dialog [value=discard] {color:var(--danger)}
+.cfg-condition {display:block; margin-top:4px; color:var(--amber);font-size:12px}
+.cfg-control {display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:4px;max-width:48%;position:relative}
+.cfg-wide .cfg-control {width:42%}
+.cfg-input {display:flex;align-items:center;position:relative;justify-content:flex-end;max-width:100%}
+.cfg-wide .cfg-input {width:100%}
+#settings-form .cfg-control :is(input,select,textarea) {margin-top:0}
+#settings-form .cfg-input select {width:clamp(160px,16vw,225px)}
+#settings-form .cfg-input input[type=number]{width:clamp(140px,14vw,180px);font-variant-numeric:tabular-nums}
+#settings-form .cfg-input:has(.cfg-unit) input[type=number]{padding-right:48px;appearance:textfield}
+#settings-form .cfg-input input[type=number]::-webkit-inner-spin-button {appearance:none}
+.cfg-unit {position:absolute;right:11px;font-size:12px;color:var(--cfg-muted);pointer-events:none}
+#settings-form .cfg-input textarea {min-height:60px;resize:vertical;max-height:240px}
+#settings-form .cfg-reset { padding:3px 4px; font-size:12px; color:var(--cfg-accent); line-height:1.4 }
+#settings-form .cfg-reset:hover {text-decoration:underline;background:none}
+#settings-form .cfg-row:has(.setting-switch) .cfg-control {flex-direction:row-reverse;gap:10px}
+#settings-form .cfg-unlimited {font-size:12px;color:var(--cfg-muted);display:inline-flex;align-items:center;gap:6px}
+#settings-form .setting-switch {
+  border:0; cursor:pointer; flex:none;width:38px;height:22px;border-radius:20px;
+  background:color-mix(in srgb,var(--cfg-muted) 45%,transparent);
+}
+#settings-form .setting-switch::before {
+  width:16px;height:16px;background:white;box-shadow:0 1px 3px #0002;transform:translateX(0);
+}
+#settings-form .setting-switch:checked {background:#277357}
+#settings-form .setting-switch:checked::before {transform:translateX(16px)}
+#settings-form :disabled {opacity:.55;cursor:not-allowed}
+#settings-form .cfg-link,#settings-form #settings-changes {
+  color:var(--cfg-accent);font-size:13px;font-weight:550;padding:5px 0;
+}
+#settings-form .cfg-link:hover,#settings-form #settings-changes:hover {background:none;text-decoration:underline}
+#settings-form .setting-row + .cfg-link {margin-top:14px}
+.cfg-note {
+  background:var(--cfg-tint);color:var(--cfg-accent);border-radius:11px; padding:14px 18px;margin-bottom:18px;
+  line-height:1.75;font-size:13px; display:flex;gap:3px;align-items:flex-start;flex-direction:column;
+}
+.cfg-note strong {font-size:13px}
+.cfg-restart {display:inline-block;font-size:11px;line-height:1.5;color:var(--amber);margin-top:6px;background:var(--amber-bg);border-radius:5px;padding:3px 6px}
+.cfg-note.restart-info { background:var(--amber-bg);color:var(--amber);margin-top:20px }
+#settings-form .cfg-json-state {float:right;font-size:12px;color:var(--cfg-accent);margin:6px 0}
+#settings-form .cfg-json-state.invalid {color:var(--danger)}
+#settings-form .runtime-config {padding:var(--settings-inset)}
+#settings-form .runtime-config textarea {font-size:13px;line-height:1.65;height:clamp(220px,42vh,520px);tab-size:2}
+#settings-form #runtime-config-fields {font-family:Consolas,monospace;line-height:1.6}
+#settings-form .cfg-catalog-title {display:flex;align-items:center;gap:12px;margin:26px 0 12px}
+#settings-form .catalog-filters {flex-wrap:wrap}
+#settings-form .developer-catalog-list {margin-top:12px}
+#settings-form .developer-catalog-row {padding:16px;border-color:var(--cfg-edge);background:var(--composer-bg);border-radius:10px}
+#settings-form .cfg-empty {padding:16px 0 20px; font-size:13px; color:var(--cfg-muted)}
+.cfg-command {display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:18px 0;border-top:1px solid var(--line);margin-top:12px}
+.cfg-command .cfg-command-field {min-width:0;grid-column:1/-1}
+.cfg-command .cfg-command-field:nth-of-type(1), .cfg-command .cfg-command-field:nth-of-type(3) {grid-row:1;grid-column:1}
+.cfg-command .cfg-command-field:nth-of-type(3) {grid-column:2}
+.cfg-command .cfg-command-field .field-hint {display:block}
+.cfg-command .cfg-command-field input[type=checkbox] {display:block;margin-top:9px!important}
+.cfg-command .cfg-remove {grid-column:2;justify-self:end;color:var(--danger)}
+#settings-form #settings-connection {
+  display:grid; grid-template-columns:minmax(0,1.65fr) minmax(278px,1fr);
+  gap:0 22px;align-items:start;
+}
+#settings-connection > .settings-page-heading {grid-column:1/-1}
+#settings-form .cfg-subhead {margin-bottom:16px}
+#settings-form .connection-fields {gap:17px 18px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#settings-form .connection-fields label,#settings-form .connection-reasoning label {font-size:13px;font-weight:550}
+#settings-form .connection-fields .field-hint,#settings-form .connection-reasoning .field-hint {display:block;margin-top:5px}
+#settings-form .connection-reasoning #thinking-settings-fields .field-hint {display:none}
+#settings-form .key-heading label.checkbox-label {font-size:12px;color:var(--danger);font-weight:400}
+#settings-form .key-heading .checkbox-label .field-hint {display:none}
+#settings-form .connection-reasoning h3 {margin:0 0 16px}
+#settings-form .connection-reasoning .model-thinking {gap:18px}
+#settings-form #thinking-settings-hint {color:var(--cfg-accent);margin-top:10px}
+#settings-form #thinking-mode-label,#settings-form #thinking-effort-label {font-weight:550}
+#settings-form #deepseek-preset,#settings-form #preset-add {
+  color:var(--cfg-accent); background:var(--cfg-tint);border:none;font-size:12px;padding:7px 12px;
+}
+#settings-form .preset-manager {padding:0; overflow:hidden}
+#settings-form .preset-manager .settings-page-heading { padding:18px 20px 0; margin-bottom:0 }
+#settings-form .preset-manager .settings-group {padding:0;border:none;background:none;box-shadow:none;}
+#settings-form .preset-cards {max-height:clamp(150px,32vh,370px);overflow:auto;border-radius:0}
+#settings-form .preset-empty {display:grid;justify-items:center;gap:12px;text-align:center;padding:25px 28px 19px;line-height:1.65;font-size:13px;color:var(--cfg-muted)}
+.preset-empty::before {
+  content:"";width:90px;height:65px;
+  background:center / contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='68' viewBox='0 0 96 68' fill='none'%3E%3Cpath d='M48 3 88 22 48 41 8 22Z' fill='%23a8daca' fill-opacity='.45' stroke='%23489079' stroke-width='1.5' stroke-linejoin='round'/%3E%3Cpath d='m8 33 40 19 40-19m-80 11 40 19 40-19' stroke='%23489079' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='m39 21 6 4 12-7' stroke='%23256851' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+#settings-form .preset-card {margin:12px 16px;padding:12px;border:1px solid var(--cfg-edge);background:var(--cfg-input);border-radius:10px}
+#settings-form .preset-card.active {border-color:var(--cfg-accent)}
+#settings-form #preset-save-current {margin:0 20px 20px;width:calc(100% - 40px);border-style:dashed;color:var(--cfg-accent)}
+#settings-form .preset-efforts {padding:18px; display:grid; gap:9px}
+#settings-form .model-probe-tools {
+  border-width:1px 0 0; border-radius:0; padding:20px;box-shadow:none;
+  display:grid;grid-template-columns:1fr 1fr;gap:12px 8px;background:var(--cfg-input);margin-top:0;
+}
+#settings-form .model-probe-tools > :not(button) { grid-column:1/-1 }
+#settings-form .model-probe-tools button {margin:0;padding-inline:6px}
+#settings-form .model-probe-tools #model-catalog-list:empty {display:none}
+#settings-form .model-probe-tools #model-probe-result {margin-top:0}
+#settings-form .setting-row {grid-template-columns:minmax(0, 1fr) minmax(235px,35%);gap:16px}
+#settings-form .theme-options button[aria-pressed=true] {border-color:var(--cfg-accent);color:var(--cfg-accent);box-shadow:inset 0 0 0 1px var(--cfg-accent)}
+#settings-dialog .dialog-footer {
+  border-top:1px solid var(--cfg-edge);background:var(--composer-bg);
+  display:flex;align-items:center;gap:12px;
+  padding:15px max(var(--settings-pad), (100% - var(--settings-width)) / 2);
+}
+#settings-dialog .save-summary {display:flex;align-items:center;margin-right:auto;gap:12px;flex-wrap:wrap;color:var(--cfg-muted)}
+#settings-dialog .dialog-footer button:not(#settings-changes) {min-width:88px;min-height:36px;padding:7px 16px}
+#settings-form #save-settings {background:#23664f;color:white}
+#settings-form #save-settings:hover:not(:disabled) {background:#175640}
+#settings-form #settings-error {grid-column:2;grid-row:2;padding:10px var(--settings-pad);color:var(--danger)}
+@media (max-width:1140px) {
+  #settings-form {--settings-pad:24px;--settings-inset:17px;--settings-gap:15px}
+  #settings-form #settings-connection {grid-template-columns:minmax(0,1.7fr) minmax(254px,1fr);column-gap:16px}
+  #settings-form .connection-fields {gap:13px 12px}
+  #settings-form .model-probe-tools {padding:16px}
+  #settings-form .preset-manager .settings-page-heading {padding-inline:15px}
+}
+@media (max-height:820px) {
+  #settings-form {--settings-gap:14px;--settings-inset:16px}
+  #settings-form .settings-sidebar {gap:10px;padding-block:14px}
+  #settings-form .settings-nav {gap:2px}
+  #settings-form .settings-nav button {min-height:32px;padding-block:5px}
+  #settings-form .settings-nav-group {padding-block:8px 3px}
+  #settings-form .settings-content {padding-block:20px}
+  #settings-form .settings-page > .settings-page-heading {margin-bottom:16px}
+  #settings-form .cfg-intro h2 {font-size:22px}
+  #settings-form .cfg-intro p {margin-top:4px}
+  #settings-form .connection-fields {gap:12px}
+  #settings-form .cfg-subhead {margin-bottom:11px}
+  #settings-form .connection-reasoning h3 {margin-bottom:10px}
+  #settings-form .settings-page :is(input:not([type=checkbox]),select) {height:33px}
+  #settings-dialog .dialog-footer {padding-block:11px}
+}
+@media (max-height:710px) {
+  #settings-form .settings-sidebar {gap:7px;padding-block:9px}
+  #settings-form .settings-nav button {min-height:29px;font-size:13px;padding-block:4px}
+  #settings-form .settings-nav-group {padding-block:6px 2px}
+  #settings-form .connection-fields {gap:9px 12px}
+  #settings-form .connection-reasoning {padding-top:10px;margin-top:10px}
+  #settings-form .connection-reasoning h3 {margin-bottom:5px}
+  #settings-form .connection-reasoning label .field-hint {display:none}
+  #settings-form .cfg-subhead {margin-bottom:9px}
+}
+@media (max-width:940px) {
+  #settings-form {grid-template-columns:182px minmax(0,1fr);--settings-pad:18px}
+  #settings-form #settings-connection {grid-template-columns:1fr}
+  #settings-form .preset-manager {margin-top:18px}
+  #settings-form .cfg-wide .cfg-control {width:46%}
+  #settings-form .cfg-row {gap:14px}
+  #settings-form .cfg-timing {display:none}
+}
+/* Keep the last category and the fixed footer clear of the viewport edge. */
+#settings-form .settings-nav {padding-bottom:0}
+@media (max-height:920px) {
+  #settings-form .settings-nav {gap:2px}
+  #settings-form .settings-nav button {padding-block:4px;min-height:clamp(28px,calc(6.2vh - 17px),36px)}
+  #settings-form .settings-nav-group {padding-block:7px 2px}
+}
+@media (max-height:710px) {
+  #settings-form .settings-nav {gap:1px}
+  #settings-form .settings-nav button {padding-block:3px}
+  #settings-form .settings-nav-group {padding-block:4px 1px}
+  #settings-form .settings-content {padding-block:16px 10px}
+}
+#settings-form .cfg-row .cfg-control:has(.cfg-unit) {min-width:150px}
+#settings-form .cfg-session > .cfg-subhead {margin-bottom:0}
+.cfg-session .cfg-timing {font-size:12px;color:var(--cfg-accent)}
+.cfg-session .cfg-timing::before {display:none}
+#settings-form .cfg-effective {margin-top:6px}
+.cfg-effective summary {cursor:pointer}
+.cfg-effective p {margin-top:4px;word-break:break-word}
+#settings-form .setting-row select {width:100%}
+#settings-form .cfg-row:focus-within {outline:none}
+#settings-form .cfg-copy .cfg-title:focus-visible {outline:2px solid var(--cfg-accent); outline-offset:3px}
+#settings-form .cfg-control:has(.cfg-input select) {min-width:200px}
+#settings-form .cfg-control .cfg-input:has(select) {width:100%}
+#settings-form .cfg-control .cfg-input select {min-width:100%}
+#settings-form .cfg-subhead .cfg-link {padding:0}
+#settings-form #key-state.cfg-warning {color:var(--amber)}
+#settings-form .cfg-control:has(.cfg-unlimited) {align-items:flex-end}
+#settings-form .cfg-session > .cfg-row {gap:14px}
